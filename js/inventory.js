@@ -34,6 +34,14 @@ const Inventory = {
     if (this.remote) return;
     try { localStorage.setItem('emp-inv', JSON.stringify({ items: this.items, gold: this.gold, potions: this.potions, gems: this.gems, starter: this.starter })); } catch (_) {}
   },
+  // Logros de objetos: mejor tier conseguido y set equipado
+  checkAch() {
+    if (typeof Ach === 'undefined') return;
+    const best = this.items.reduce((m, x) => Math.max(m, x.t), -1);
+    if (best >= 0) Ach.bump('maxTier', best, true);
+    const sb = ItemsCore.setBonus(this.gear());
+    if (sb && sb.pieces === 4) Ach.bump('setTier', sb.tier, true);
+  },
   fromServer(items, gold, potions, gems) {
     if (items) this.items = items;
     if (typeof gems === 'number') this.gems = gems;
@@ -95,11 +103,12 @@ const Inventory = {
     else { this.potions--; this.saveLocal(); }
     Net.sendCtl({ t: 'heal' }); this.refresh();
   },
-  async questChest() {
+  async questChest(lv = 1) {
     let item = null;
-    if (this.remote) { try { const d = await Account.api('items', { action: 'questchest' }); item = d.item; this.fromServer(d.items, d.gold, d.potions, d.gems); } catch (_) { return; } }
+    if (this.remote) { try { const d = await Account.api('items', { action: 'questchest', lv }); item = d.item; this.fromServer(d.items, d.gold, d.potions, d.gems); } catch (_) { return; } }
     else {
-      item = ItemsCore.roll(1.2);
+      const z = lv >= 81 ? 12 : lv >= 61 ? 10 : lv >= 31 ? 7 : 4;
+      item = z >= 7 ? ItemsCore.zoneRoll(z, true) : ItemsCore.roll(1.2);
       if (this.items.length < ItemsCore.MAX_ITEMS) this.items.push({ ...item, id: this.nextId++, e: false }); else this.gold += ItemsCore.sellValue(item);
       this.saveLocal(); this.refresh();
     }
@@ -117,7 +126,7 @@ const Inventory = {
 
   // Botín de monstruos: 10% (+2% por zona); los jefes siempre sueltan algo bueno
   async pveLoot(zone, boss) {
-    if (!boss && Math.random() > 0.1 + 0.02 * zone) return;
+    if (!boss && Math.random() > Math.min(0.3, 0.1 + 0.02 * zone)) return;
     let item = null, soldFull = 0;
     let gem = 0;
     if (this.remote) {
@@ -125,7 +134,7 @@ const Inventory = {
       catch (_) { return; }
     } else {
       if (boss && Math.random() < 0.4) { gem = 1; this.gems++; }
-      item = ItemsCore.roll(0.15 * zone + (boss ? 1.5 : 0));
+      item = ItemsCore.zoneRoll(zone, boss);
       if (this.items.length >= ItemsCore.MAX_ITEMS) { soldFull = ItemsCore.sellValue(item); this.gold += soldFull; }
       else this.items.push({ ...item, id: this.nextId++, e: false });
       this.saveLocal(); this.refresh();
@@ -189,6 +198,7 @@ const Inventory = {
   open() { $('inv').hidden = false; this.sel = null; this.render(); },
   close() { $('inv').hidden = true; },
   refresh() {
+    this.checkAch();
     $('btnInv').textContent = `🎒 Inventario (${this.items.length}) · 🪙 ${this.gold} · 💎 ${this.gems}`;
     $('flyBtn').style.display = this.gear().wings ? '' : 'none';
     $('potBtn').querySelector('.nm').textContent = `x${this.potions}`;

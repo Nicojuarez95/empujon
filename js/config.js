@@ -18,7 +18,7 @@ const CONFIG = {
   KO_WINDOW: 4,                // segundos en los que un empujón cuenta como KO
   PICKUP: { every: [2.5, 4.5], max: 7, radius: 34 },
   NET_EVERY: 3,                // manda el estado cada 3 ticks (20 veces por segundo)
-  PREFIX: 'empujon-juego-v9-',
+  PREFIX: 'empujon-juego-v10-',
   ULT: { cd: 13, lv: 5, lv2: 15 },   // habilidad definitiva: recarga, nivel para tenerla y para mejorarla
   SKILL2_LV: 10,                     // nivel en el que mejora la habilidad propia
   BUFF: { lv: 3, cd: 40, dur: 30, range: 650 },   // habilidad de mejora (buff) de cada clase; se comparte con el grupo
@@ -67,7 +67,9 @@ const ITEMS = {
     { id: 'halo',  n: 'Aureola',  e: '😇', lv: 8,  desc: 'Solo para facha.' },
     { id: 'crown', n: 'Corona',   e: '👑', lv: 10, desc: 'Para los que llegan a nivel 10.' },
     { id: 'icecrown',  n: 'Corona de hielo', e: '❄️', lv: 22, desc: 'Para los que sobrevivieron a la Tundra.' },
-    { id: 'firecrown', n: 'Corona de fuego', e: '🔥', lv: 30, desc: 'Solo para leyendas de nivel 30.' },
+    { id: 'firecrown', n: 'Corona de fuego', e: '🔥', lv: 30, desc: 'Para los que llegan a nivel 30.' },
+    { id: 'starcrown', n: 'Corona estelar',  e: '⭐', lv: 60, desc: 'Para los que llegan a nivel 60.' },
+    { id: 'chaoscrown', n: 'Corona del caos', e: '🌌', lv: 100, desc: 'Solo para leyendas de nivel 100.' },
   ],
   // Mascotas: te siguen y te dan más experiencia (y por lo tanto más monedas)
   pet: [
@@ -77,6 +79,9 @@ const ITEMS = {
     { id: 'dragon',  n: 'Dragoncito',  e: '🐲', lv: 15, xp: 0.12, desc: '+12% de experiencia y monedas.' },
     { id: 'owl',     n: 'Búho sabio',  e: '🦉', lv: 21, xp: 0.16, desc: '+16% de experiencia y monedas.' },
     { id: 'unicorn', n: 'Unicornio',   e: '🦄', lv: 27, xp: 0.20, desc: '+20% de experiencia y monedas.' },
+    { id: 'fox',     n: 'Zorro de fuego', e: '🦊', lv: 45, xp: 0.25, desc: '+25% de experiencia y monedas.' },
+    { id: 'eagle',   n: 'Águila real',  e: '🦅', lv: 65, xp: 0.30, desc: '+30% de experiencia y monedas.' },
+    { id: 'phoenix', n: 'Fénix',        e: '🐉', lv: 85, xp: 0.35, desc: '+35% de experiencia y monedas.' },
   ],
 };
 const SLOT_NAMES = { hat: 'Sombrero', pet: 'Mascota' };
@@ -92,8 +97,10 @@ const POWERUPS = [
 
 // Experiencia
 const XP = { hit: 4, ko: 40, win: 60, pickup: 10, round: 15, survive10: 5 };   // las monedas son la mitad de la XP
-const MAX_LEVEL = 30;
-function xpForLevel(l) { return 50 * l * (l - 1); }   // nivel 2 = 100, 3 = 300, 4 = 600, 5 = 1000...
+const MAX_LEVEL = 100;
+// Experiencia total para llegar a cada nivel. Hasta el 30 igual que siempre; después cada nivel cuesta un poco más.
+// (Nivel 2 = 100, 10 = 4.500, 30 = 43.500, 50 ≈ 194.000, 80 ≈ 793.000, 100 ≈ 1.485.000)
+function xpForLevel(l) { return Math.round(50 * l * (l - 1) * (1 + Math.max(0, l - 30) / 35)); }
 function levelFromXp(xp) { let l = 1; while (l < MAX_LEVEL && xp >= xpForLevel(l + 1)) l++; return l; }
 
 const EMOTES = ['😂', '😡', '😎', '👋', '💀', '🔥', '🤡', '❤️'];

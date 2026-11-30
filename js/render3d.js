@@ -469,6 +469,7 @@ const Render = {
     const off = this.camera.aspect < 1 ? [0, 640, 450] : [0, 490, 380];
     const ca = 1 - Math.pow(0.02, dt);
     const cp = this.camPos, cl = this.camLook;
+    if (Math.hypot(tx - cl.x, tz - cl.z) > 800) { cl.x = tx; cl.z = tz; cp.set(tx + off[0], off[1], tz + off[2]); }   // viaje largo: la cámara salta
     cp.x += (tx + off[0] - cp.x) * ca; cp.y += (off[1] - cp.y) * ca; cp.z += (tz + off[2] - cp.z) * ca;
     cl.x += (tx - cl.x) * ca; cl.z += (tz - cl.z) * ca;
     this.camera.position.copy(cp); this.camera.lookAt(cl.x, 0, cl.z);
@@ -535,8 +536,8 @@ function addHat(g, hat, cls) {
     const gold = new THREE.MeshLambertMaterial({ color: '#ffc928', emissive: '#5a3c00' });
     addPart(g, new THREE.CylinderGeometry(10, 10, 7, 16, 1, true), gold, 0, top, 0);
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; addPart(g, new THREE.ConeGeometry(2.6, 7, 6), gold, Math.cos(a) * 9, top + 6, Math.sin(a) * 9); }
-  } else if (hat === 'icecrown' || hat === 'firecrown') {
-    const ice = hat === 'icecrown', c = ice ? '#bfeaff' : '#ff6a00';
+  } else if (hat === 'icecrown' || hat === 'firecrown' || hat === 'starcrown' || hat === 'chaoscrown') {
+    const c = { icecrown: '#bfeaff', firecrown: '#ff6a00', starcrown: '#ffe14d', chaoscrown: '#ff00ea' }[hat];
     const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.6, transparent: true, opacity: 0.9 });
     addPart(g, new THREE.TorusGeometry(10, 2, 6, 20), m, 0, top, 0, Math.PI / 2);
     for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; addPart(g, new THREE.ConeGeometry(2.4, 10 + (k % 2) * 6, 5), m, Math.cos(a) * 9, top + 7, Math.sin(a) * 9); }

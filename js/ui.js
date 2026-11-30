@@ -363,7 +363,10 @@ const UI = {
     const inDg = WORLD.inDungeon(me.x), zi = inDg ? 99 : WORLD.zoneIndex(me.x, me.y);
     if (zi !== this.zoneNow) {
       this.zoneNow = zi;
-      if (WORLD.ZONES[zi] && WORLD.ZONES[zi].id === 'ruins') Ach.bump('ruins', 1, true);
+      // Logros de zona: solo si tenés el nivel de la zona (no vale ir corriendo con nivel bajo)
+      const ZZ = WORLD.ZONES[zi], okLv = ZZ && (me.lv || 1) >= ZZ.lv[0];
+      if (ZZ && ZZ.id === 'ruins' && okLv) Ach.bump('ruins', 1, true);
+      if (zi >= 7 && zi < 99 && okLv) Ach.bump('farzone', zi, true);
       const D = inDg && S.view.dg ? DUNGEON.LIST[S.view.dg[0]] : null;
       const Z = inDg ? { e: D ? D.e : '🗝️', n: D ? D.n : 'Mazmorra', lv: [D ? D.lv : 1, D ? D.bossLv : 1] } : WORLD.ZONES[zi], b = $('zoneban'), lv = me.lv || 1;
       b.innerHTML = '';
@@ -380,7 +383,7 @@ const UI = {
     const me = S.view.p.find(p => p.i === S.myId);
     if (me && WORLD.inDungeon(me.x)) return this.drawMiniDungeon(g, Sz);
     const c = Sz / 2, k = (Sz / 2 - 4) / WORLD.R;
-    const cols = ['#8f8a94', '#3f8f3a', '#4a5a33', '#d9b46a', '#3a2a2a', '#dbe8f4', '#4a4552'];
+    const cols = ['#8f8a94', '#3f8f3a', '#4a5a33', '#d9b46a', '#3a2a2a', '#dbe8f4', '#4a4552', '#1f5a2a', '#a0522d', '#231a2e', '#5a7f99', '#141014', '#e8e4d6', '#12081c'];
     for (let i = WORLD.ZONES.length - 1; i >= 0; i--) { g.beginPath(); g.arc(c, c, WORLD.ZONES[i].r1 * k, 0, 7); g.fillStyle = cols[i]; g.fill(); }
     for (const b of S.view.bosses) { g.font = '18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = b[2] ? 1 : 0.35; g.fillText('💀', c + b[0] * k, c + b[1] * k); g.globalAlpha = 1; }
     g.fillStyle = '#ff3030';

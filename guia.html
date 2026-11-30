@@ -109,7 +109,7 @@ td:first-child { font-weight: 800; white-space: nowrap; }
 .card p { margin: .3rem 0 0; }
 .tiers { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; padding: 0; list-style: none; }
 .tiers li { padding: .3rem .7rem; border-radius: 8px; font-weight: 800; font-size: .9rem; border: 1px solid currentColor; }
-.t1 { color: #d9d4d0; } .t2 { color: #59a8ff; } .t3 { color: #c07bff; } .t4 { color: var(--ember); } .t5 { color: #ff4f6d; }
+.t1 { color: #d9d4d0; } .t2 { color: #59a8ff; } .t3 { color: #c07bff; } .t4 { color: var(--ember); } .t5 { color: #ff4f6d; } .t6 { color: #00e5ff; } .t7 { color: #fff1a8; }
 .upg { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin: .8rem 0 .3rem; }
 .upg span { height: 14px; border-radius: 3px; background: var(--moss); }
 .upg span.risk { background: var(--lava); }
@@ -146,7 +146,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
       <span class="muted">empujon-juego.vercel.app</span>
     </div>
     <ul class="facts">
-      <li>Hasta 8 jugadores</li><li>Celular y PC</li><li>4 clases</li><li>Niveles 1–30</li><li>7 zonas</li><li>5 mazmorras</li><li>20 logros</li>
+      <li>Hasta 8 jugadores</li><li>Celular y PC</li><li>4 clases</li><li>Niveles 1–100</li><li>14 zonas</li><li>10 mazmorras</li><li>32 logros</li>
     </ul>
     <nav class="toc" aria-label="Secciones">
       <a href="#basico">Lo básico</a><a href="#clases">Clases</a><a href="#niveles">Niveles</a><a href="#objetos">Objetos</a>
@@ -197,14 +197,14 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
 
 <section id="niveles">
   <h2>Niveles y experiencia</h2>
-  <p>Se sube del nivel 1 al 30. Cada nivel pide más experiencia que el anterior.</p>
+  <p>Se sube del nivel 1 al <b>100</b>. Cada nivel pide más experiencia que el anterior, y desde el 30 cuesta bastante más. Entre el nivel 80 y el 90 ya se puede tener lo mejor del juego (equipo Ancestral). Más adelante van a llegar los <b>resets</b>: al llegar a 100 volvés a empezar con ventajas y sets nuevos.</p>
   <div class="grid">
     <div class="card"><h3>En la Arena</h3><p>Empujar rivales, hacer KO (+40), ganar la ronda (+60), agarrar potenciadores y sobrevivir.</p></div>
     <div class="card"><h3>En la Aventura</h3><p>Derrotar monstruos y jefes, completar mazmorras y entregar misiones.</p></div>
   </div>
-  <p>Las <b>monedas 🪙</b> salen de la experiencia (la mitad de lo que ganás). Subiendo de nivel también se desbloquean cosméticos: <b>Cuernos</b> (Nv 4), <b>Aureola</b> (Nv 8), <b>Corona</b> (Nv 10), <b>Corona de hielo</b> (Nv 22) y <b>Corona de fuego</b> (Nv 30).</p>
+  <p>Las <b>monedas 🪙</b> salen de la experiencia (la mitad de lo que ganás). Subiendo de nivel también se desbloquean cosméticos: <b>Cuernos</b> (Nv 4), <b>Aureola</b> (Nv 8), <b>Corona</b> (Nv 10), <b>Corona de hielo</b> (Nv 22), <b>Corona de fuego</b> (Nv 30), <b>Corona estelar</b> (Nv 60) y <b>Corona del caos</b> (Nv 100).</p>
   <h3>Mascotas</h3>
-  <p>Te siguen flotando al lado y te dan más experiencia y monedas: 🐤 Pollito (Nv 4, +5%), 🐱 Gatito (Nv 9, +8%), 🐲 Dragoncito (Nv 15, +12%), 🦉 Búho sabio (Nv 21, +16%) y 🦄 Unicornio (Nv 27, +20%). Se eligen en el menú, debajo de los sombreros.</p>
+  <p>Te siguen flotando al lado y te dan más experiencia y monedas: 🐤 Pollito (Nv 4, +5%), 🐱 Gatito (Nv 9, +8%), 🐲 Dragoncito (Nv 15, +12%), 🦉 Búho sabio (Nv 21, +16%), 🦄 Unicornio (Nv 27, +20%), 🦊 Zorro de fuego (Nv 45, +25%), 🦅 Águila real (Nv 65, +30%) y 🐉 Fénix (Nv 85, +35%). Se eligen en el menú, debajo de los sombreros.</p>
   <h3>🏅 Logros</h3>
   <p>20 metas para ir completando (derrotar monstruos y jefes, completar mazmorras, mejorar a +15, llegar a nivel 30, ganar en la Arena...). Cada una da experiencia. Están en el menú y en ☰.</p>
 </section>
@@ -226,7 +226,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
   </div>
   <h3>Tiers</h3>
   <ul class="tiers">
-    <li class="t1">Común</li><li class="t2">Raro</li><li class="t3">Épico</li><li class="t4">Legendario</li><li class="t5">Mítico · 3× stats</li>
+    <li class="t1">Común</li><li class="t2">Raro</li><li class="t3">Épico</li><li class="t4">Legendario</li><li class="t5">Mítico · 3×</li><li class="t6">Divino · 4×</li><li class="t7">Ancestral · 5,2×</li>
   </ul>
   <h3>Mejoras de +0 a +15</h3>
   <div class="upg" aria-label="Hasta +6 la mejora es segura; desde +7 puede fallar">
@@ -237,6 +237,8 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
   <p>Desde +7 cada mejora pide una <b>💎 Joya del Alma</b> (salen de jefes y mazmorras, del premio semanal o se compran al Mercader) y, si falla, el objeto baja un nivel. A partir de <b>+4, +7, +10 y +13</b> brilla cada vez más, y en +13 el brillo es arcoíris.</p>
   <h3>Sets</h3>
   <p>Con 3 o 4 piezas (arma, armadura, botas y anillo) Raras o mejores ganás un bonus extra a todo: Set del Explorador (Raro), del Campeón (Épico), del Dragón (Legendario) y de los Dioses (Mítico). Con las 4 piezas el bonus es el doble y además recargás más rápido.</p>
+  <h3>Mejores objetos cuanto más lejos</h3>
+  <p>El botín depende de la zona: hasta Épico en el bosque y el pantano, Mítico desde el volcán, <b>Divino</b> desde el nivel 61 (Valle de Cristal) y <b>Ancestral</b>, lo mejor del juego, desde el 81 (Reino Celestial y Abismo del Caos). Los jefes de esas zonas son los que más chances dan. Hay Set Divino y Set Ancestral.</p>
   <h3>De dónde salen</h3>
   <ul>
     <li>Al ganar una ronda de Arena (seguro) y con más chances por cada KO.</li>
@@ -277,6 +279,13 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
         <tr><td>🌋 Volcán</td><td>16–20</td><td>Demonios, gólems de lava</td><td>Dragón de Lava (Nv 22)</td></tr>
         <tr><td>❄️ Tundra helada</td><td>21–25</td><td>Lobos de hielo, yetis, arqueros de hielo</td><td>Gigante de Escarcha (Nv 26)</td></tr>
         <tr><td>🏚️ Ciudad en ruinas</td><td>26–30</td><td>Espectros, caballeros caídos</td><td>Rey Caído (Nv 32)</td></tr>
+        <tr><td>🌴 Selva Esmeralda</td><td>31–40</td><td>Arañas venenosas, treants, panteras</td><td>Reina Serpiente (Nv 42)</td></tr>
+        <tr><td>🏜️ Cañón Rojo</td><td>41–50</td><td>Escorpiones carmesí, ogros de roca, saqueadores</td><td>Titán de Roca (Nv 52)</td></tr>
+        <tr><td>🌑 Bosque Sombrío</td><td>51–60</td><td>Lobos sombríos, hechiceros, necrófagos</td><td>Lich (Nv 62)</td></tr>
+        <tr><td>💠 Valle de Cristal</td><td>61–70</td><td>Slimes y gólems de cristal, prismas</td><td>Dragón de Cristal (Nv 72)</td></tr>
+        <tr><td>🌋 Tierras de Obsidiana</td><td>71–80</td><td>Sabuesos de magma, demonios ígneos, gólems</td><td>Señor del Magma (Nv 82)</td></tr>
+        <tr><td>☁️ Reino Celestial</td><td>81–90</td><td>Caballeros alados, arqueros celestiales, serafines</td><td>Arcángel Caído (Nv 92)</td></tr>
+        <tr><td>🌀 Abismo del Caos</td><td>91–100</td><td>Demonios del caos, gólems del vacío, fuegos fatuos</td><td>Dios del Caos (Nv 105)</td></tr>
       </tbody>
     </table>
   </div>
@@ -299,11 +308,11 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     </div>
     <div class="card">
       <h3>📜 Capitán</h3>
-      <p>21 misiones repetibles, hasta 3 a la vez. Las de jefes, mazmorras y el Coloso dan cofres.</p>
+      <p>49 misiones repetibles, hasta 3 a la vez. Las de jefes, mazmorras y el Coloso dan cofres.</p>
     </div>
     <div class="card">
       <h3>🌀 Portal</h3>
-      <p>Viaje rápido a cada zona y entrada a las mazmorras: Cripta Olvidada (Nv 5+), Fortaleza del Desierto (Nv 12+), Abismo de Fuego (Nv 18+), Ciudadela Helada (Nv 23+) y Trono del Rey Caído (Nv 28+).</p>
+      <p>Viaje rápido a cada zona y entrada a las mazmorras: Cripta Olvidada (Nv 5+), Fortaleza del Desierto (Nv 12+), Abismo de Fuego (Nv 18+), Ciudadela Helada (Nv 23+), Trono del Rey Caído (Nv 28+), Templo de la Serpiente (Nv 38+), Cripta del Lich (Nv 58+), Forja de Obsidiana (Nv 78+), Puertas del Cielo (Nv 86+) y Corazón del Caos (Nv 95+).</p>
     </div>
   </div>
 </section>

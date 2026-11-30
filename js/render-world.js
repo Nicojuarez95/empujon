@@ -3,6 +3,14 @@
 //  pueblo, guaridas de jefes y modelos de los monstruos.
 // =====================================================================
 
+// Textura simple: color de fondo, puntitos de varios tonos y unas vetas
+function speckle(g, s, base, dots, vein) {
+  g.fillStyle = base; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 700; i++) { g.fillStyle = dots[i % dots.length]; g.fillRect(Math.random() * s, Math.random() * s, 3, 3); }
+  g.strokeStyle = vein; g.lineWidth = 2;
+  for (let i = 0; i < 5; i++) { g.beginPath(); let x = Math.random() * s, y = Math.random() * s; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (Math.random() - 0.5) * 40; y += (Math.random() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); }
+}
+
 const RenderWorld = {
   built: false, group: null, mobs: {},
 
@@ -65,6 +73,14 @@ const RenderWorld = {
         for (let i = 0; i < 4; i++) { g.beginPath(); let x = Math.random() * s, y = Math.random() * s; g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += (Math.random() - 0.5) * 30; y += (Math.random() - 0.5) * 30; g.lineTo(x, y); } g.stroke(); }
         for (let i = 0; i < 40; i++) { g.fillStyle = '#5f7a3a'; g.fillRect(Math.random() * s, Math.random() * s, 2, 3); }
       },
+      // Tierras lejanas: piso de un color con manchas y vetas
+      jungle:   (g, s) => speckle(g, s, '#1f5a2a', ['#2b7a35', '#164420', '#3f9a3a'], 'rgba(20,60,30,.6)'),
+      canyon:   (g, s) => speckle(g, s, '#a0522d', ['#b8653a', '#8a4422', '#c97a4a'], 'rgba(90,40,20,.5)'),
+      shadow:   (g, s) => speckle(g, s, '#231a2e', ['#2f2340', '#1a1322', '#3b2a52'], 'rgba(180,140,255,.25)'),
+      crystal:  (g, s) => speckle(g, s, '#5a7f99', ['#7fb3cc', '#4a6a80', '#b8f2ff'], 'rgba(0,229,255,.45)'),
+      obsidian: (g, s) => speckle(g, s, '#141014', ['#1e181c', '#0c0a0c', '#2a2026'], 'rgba(255,90,0,.7)'),
+      heaven:   (g, s) => speckle(g, s, '#b9ad86', ['#cfc39b', '#a39670', '#e6d9a8'], 'rgba(255,212,59,.6)'),
+      chaos:    (g, s) => speckle(g, s, '#12081c', ['#1e0d2e', '#0a0410', '#3a0a4a'], 'rgba(255,0,234,.55)'),
     }[kind];
     return canvasTex(128, paint);
   },
@@ -106,6 +122,14 @@ const RenderWorld = {
     inst(D.ice, [[new THREE.OctahedronGeometry(20, 0), new THREE.MeshLambertMaterial({ color: '#9fd8ff', emissive: '#1d5a80', emissiveIntensity: 0.4, transparent: true, opacity: 0.85, flatShading: true }), 16, 0.7, 1.6]]);
     inst(D.pillar, [[new THREE.CylinderGeometry(9, 10, 70, 8), L('#8a8494'), 35], [new THREE.BoxGeometry(26, 8, 26), L('#77707f'), 72]]);
     inst(D.rubble, [[new THREE.BoxGeometry(30, 14, 22), L('#6c6675'), 7]]);
+    const G = (c, e, k = 0.5) => new THREE.MeshLambertMaterial({ color: c, emissive: e, emissiveIntensity: k, flatShading: true });
+    inst(D.palm, [[new THREE.CylinderGeometry(4, 6, 70, 6), L('#7a5230'), 35], [new THREE.ConeGeometry(40, 18, 6), L('#2f9e44'), 72]]);
+    inst(D.redrock, [[new THREE.CylinderGeometry(18, 26, 60, 6), L('#b4552d'), 30]]);
+    inst(D.shadowtree, [[new THREE.CylinderGeometry(4, 7, 60, 5), L('#241a2e'), 30], [new THREE.IcosahedronGeometry(26, 0), G('#3b2a52', '#7a3cff', 0.25), 66]]);
+    inst(D.crystal, [[new THREE.OctahedronGeometry(22, 0), G('#8ce8ff', '#00b8d4', 0.6), 26, 0.6, 2]]);
+    inst(D.obsrock, [[new THREE.DodecahedronGeometry(24, 0), G('#1a1418', '#ff4500', 0.25), 12, 1, 0.8]]);
+    inst(D.cloud, [[new THREE.SphereGeometry(30, 8, 6), new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }), 14, 1.4, 0.6]]);
+    inst(D.chaosspike, [[new THREE.ConeGeometry(12, 80, 5), G('#2a0a3a', '#ff00ea', 0.45), 40]]);
     // Pozos de lava del volcán
     this.lavaPoolTex = R.lavaTex.clone(); this.lavaPoolTex.repeat.set(2, 2); this.lavaPoolTex.needsUpdate = true;
     inst(D.lavapool, [[new THREE.CircleGeometry(40, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.lavaPoolTex }), 0.6]]);

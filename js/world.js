@@ -5,7 +5,7 @@
 // =====================================================================
 
 const WORLD = {
-  R: 8400,                 // radio del mundo (afuera hay lava)
+  R: 16800,                // radio del mundo (afuera hay lava)
   TOWN_R: 360,             // pueblo: zona segura que cura
   VIEW: 1700,              // distancia a la que te llegan monstruos por la red
   SEED: 20261130,
@@ -18,6 +18,14 @@ const WORLD = {
     { id: 'volcano', n: 'Volcán',   e: '🌋', r0: 4600, r1: 6000, lv: [16, 20], tex: 'volcanic', mobs: ['demon', 'lavaGolem'],     count: 36, boss: 'lavaDragon' },
     { id: 'tundra',  n: 'Tundra helada',   e: '❄️', r0: 6000, r1: 7200, lv: [21, 25], tex: 'snow',  mobs: ['iceWolf', 'yeti', 'iceArcher'],   count: 40, boss: 'frostGiant' },
     { id: 'ruins',   n: 'Ciudad en ruinas', e: '🏚️', r0: 7200, r1: 8400, lv: [26, 30], tex: 'ruins', mobs: ['wraith', 'fallenKnight'],         count: 40, boss: 'fallenKing' },
+    // Tierras lejanas (nivel 31 a 100): cada zona es 10 niveles. Lo mejor del juego cae del 81 en adelante.
+    { id: 'jungle',   n: 'Selva Esmeralda',      e: '🌴', r0: 8400,  r1: 9600,  lv: [31, 40],  tex: 'jungle',   mobs: ['venomSpider', 'treant', 'jungleCat'],   count: 60, boss: 'serpentQueen' },
+    { id: 'canyon',   n: 'Cañón Rojo',           e: '🏜️', r0: 9600,  r1: 10800, lv: [41, 50],  tex: 'canyon',   mobs: ['redScorpion', 'rockOgre', 'raider'],    count: 60, boss: 'rockTitan' },
+    { id: 'shadow',   n: 'Bosque Sombrío',       e: '🌑', r0: 10800, r1: 12000, lv: [51, 60],  tex: 'shadow',   mobs: ['shadowWolf', 'darkMage', 'ghoul'],      count: 60, boss: 'lich' },
+    { id: 'crystal',  n: 'Valle de Cristal',     e: '💠', r0: 12000, r1: 13200, lv: [61, 70],  tex: 'crystal',  mobs: ['crystalSlime', 'crystalGolem', 'prism'], count: 60, boss: 'crystalDragon' },
+    { id: 'obsidian', n: 'Tierras de Obsidiana', e: '🌋', r0: 13200, r1: 14400, lv: [71, 80],  tex: 'obsidian', mobs: ['magmaHound', 'fireDemon', 'obsGolem'],  count: 60, boss: 'magmaLord' },
+    { id: 'heaven',   n: 'Reino Celestial',      e: '☁️', r0: 14400, r1: 15600, lv: [81, 90],  tex: 'heaven',   mobs: ['angelKnight', 'skyArcher', 'seraph'],   count: 60, boss: 'fallenArchangel' },
+    { id: 'chaos',    n: 'Abismo del Caos',      e: '🌀', r0: 15600, r1: 16800, lv: [91, 100], tex: 'chaos',    mobs: ['chaosDemon', 'voidGolem', 'voidWisp'],  count: 60, boss: 'chaosGod' },
   ],
 
   // hp/dmg/xp son multiplicadores sobre la fórmula base por nivel
@@ -48,6 +56,36 @@ const WORLD = {
                   ranged: { shot: 5, range: 420, keep: 150 } },
     fallenKing: { n: 'Rey Caído',            model: 'skeleton', color: '#2a2a33', glow: '#ffd43b', size: 58, hp: 1.2, dmg: 1.05, xp: 1, speed: 160, atkCd: 1.1, aggro: 580, boss: true, lv: 32, mass: 9, slam: true, volley: 5,
                   ranged: { shot: 4, range: 430, keep: 150 } },
+    // ---------- Tierras lejanas (31–100) ----------
+    venomSpider:  { n: 'Araña venenosa',     model: 'spider',   color: '#2f9e44', glow: '#8cff66', size: 20, hp: 1.0, dmg: 1.2, xp: 1.1, speed: 270, atkCd: 0.9, aggro: 340 },
+    treant:       { n: 'Treant',             model: 'golem',    color: '#5c3d1e', glow: '#69db7c', size: 30, hp: 2.1, dmg: 1.5, xp: 1.5, speed: 120, atkCd: 1.6, aggro: 280, mass: 3.5 },
+    jungleCat:    { n: 'Pantera',            model: 'wolf',     color: '#1e1e24', glow: '#ffe14d', size: 19, hp: 1.0, dmg: 1.3, xp: 1.2, speed: 310, atkCd: 0.8, aggro: 380 },
+    redScorpion:  { n: 'Escorpión carmesí',  model: 'scorpion', color: '#c92a2a', size: 22, hp: 1.2, dmg: 1.3, xp: 1.2, speed: 240, atkCd: 1.0, aggro: 340 },
+    rockOgre:     { n: 'Ogro de roca',       model: 'golem',    color: '#9c6644', size: 30, hp: 2.2, dmg: 1.6, xp: 1.6, speed: 140, atkCd: 1.6, aggro: 300, mass: 3.5 },
+    raider:       { n: 'Saqueador',          model: 'skeleton', color: '#d9a066', size: 17, hp: 0.9, dmg: 1.1, xp: 1.2, speed: 190, atkCd: 1.5, aggro: 440, ranged: { shot: 3, range: 380, keep: 220 } },
+    shadowWolf:   { n: 'Lobo sombrío',       model: 'wolf',     color: '#3b2a52', glow: '#b48cff', size: 20, hp: 1.1, dmg: 1.3, xp: 1.2, speed: 300, atkCd: 0.9, aggro: 380 },
+    darkMage:     { n: 'Hechicero oscuro',   model: 'demon',    color: '#2b1d3a', glow: '#da77f2', size: 19, hp: 0.9, dmg: 1.3, xp: 1.3, speed: 200, atkCd: 1.5, aggro: 440, ranged: { shot: 4, range: 370, keep: 220 } },
+    ghoul:        { n: 'Necrófago',          model: 'skeleton', color: '#7a8f6a', size: 19, hp: 1.2, dmg: 1.4, xp: 1.3, speed: 230, atkCd: 1.0, aggro: 340 },
+    crystalSlime: { n: 'Slime de cristal',   model: 'slime',    color: '#66d9ff', glow: '#b8f2ff', size: 20, hp: 1.1, dmg: 1.1, xp: 1.1, speed: 170, atkCd: 1.1, aggro: 300 },
+    crystalGolem: { n: 'Gólem de cristal',   model: 'golem',    color: '#8ce8ff', glow: '#00e5ff', size: 30, hp: 2.3, dmg: 1.6, xp: 1.7, speed: 140, atkCd: 1.6, aggro: 300, mass: 4 },
+    prism:        { n: 'Prisma vivo',        model: 'demon',    color: '#c0f0ff', glow: '#ff8cf0', size: 18, hp: 1.0, dmg: 1.4, xp: 1.4, speed: 220, atkCd: 1.4, aggro: 430, ranged: { shot: 5, range: 380, keep: 220 } },
+    magmaHound:   { n: 'Sabueso de magma',   model: 'wolf',     color: '#3a1a12', glow: '#ff6a00', size: 21, hp: 1.2, dmg: 1.4, xp: 1.3, speed: 300, atkCd: 0.9, aggro: 380 },
+    fireDemon:    { n: 'Demonio ígneo',      model: 'demon',    color: '#8a1010', glow: '#ff3d00', size: 22, hp: 1.2, dmg: 1.5, xp: 1.5, speed: 240, atkCd: 1.4, aggro: 430, ranged: { shot: 4, range: 370, keep: 210 } },
+    obsGolem:     { n: 'Gólem de obsidiana', model: 'golem',    color: '#1a1418', glow: '#ff5a00', size: 32, hp: 2.5, dmg: 1.7, xp: 1.8, speed: 140, atkCd: 1.6, aggro: 300, mass: 4.5 },
+    angelKnight:  { n: 'Caballero alado',    model: 'golem',    color: '#f8f4e6', glow: '#ffd43b', size: 26, hp: 2.0, dmg: 1.6, xp: 1.7, speed: 220, atkCd: 1.2, aggro: 360, mass: 3 },
+    skyArcher:    { n: 'Arquero celestial',  model: 'skeleton', color: '#fff3bf', glow: '#ffd43b', size: 18, hp: 1.0, dmg: 1.4, xp: 1.4, speed: 210, atkCd: 1.3, aggro: 460, ranged: { shot: 1, range: 400, keep: 230 } },
+    seraph:       { n: 'Serafín',            model: 'dragon',   color: '#ffffff', glow: '#ffe066', size: 24, hp: 1.4, dmg: 1.5, xp: 1.6, speed: 260, atkCd: 1.2, aggro: 420 },
+    chaosDemon:   { n: 'Demonio del caos',   model: 'demon',    color: '#14001f', glow: '#ff00ea', size: 24, hp: 1.4, dmg: 1.7, xp: 1.7, speed: 260, atkCd: 1.3, aggro: 450, ranged: { shot: 4, range: 380, keep: 210 } },
+    voidGolem:    { n: 'Gólem del vacío',    model: 'golem',    color: '#0b0b12', glow: '#7a5cff', size: 34, hp: 2.7, dmg: 1.8, xp: 1.9, speed: 150, atkCd: 1.5, aggro: 320, mass: 5 },
+    voidWisp:     { n: 'Fuego fatuo',        model: 'slime',    color: '#5a00b3', glow: '#d0a0ff', size: 16, hp: 0.9, dmg: 1.5, xp: 1.4, speed: 330, atkCd: 0.8, aggro: 400 },
+    // Jefes de las tierras lejanas
+    serpentQueen:    { n: 'Reina Serpiente',     model: 'dragon',   color: '#2b8a3e', glow: '#8cff66', size: 62, hp: 1.2, dmg: 1.05, xp: 1, speed: 160, atkCd: 1.2, aggro: 600, boss: true, lv: 42, mass: 10, slam: true, volley: 4, ranged: { shot: 4, range: 430, keep: 150 } },
+    rockTitan:       { n: 'Titán de Roca',       model: 'golem',    color: '#8a5a3c', glow: '#ffa94d', size: 72, hp: 1.3, dmg: 1.05, xp: 1, speed: 130, atkCd: 1.4, aggro: 600, boss: true, lv: 52, mass: 12, slam: true },
+    lich:            { n: 'Lich',                model: 'skeleton', color: '#1d1430', glow: '#da77f2', size: 60, hp: 1.25, dmg: 1.1, xp: 1, speed: 150, atkCd: 1.1, aggro: 620, boss: true, lv: 62, mass: 10, slam: true, volley: 6, ranged: { shot: 4, range: 440, keep: 160 } },
+    crystalDragon:   { n: 'Dragón de Cristal',   model: 'dragon',   color: '#8ce8ff', glow: '#00e5ff', size: 68, hp: 1.3, dmg: 1.1, xp: 1, speed: 160, atkCd: 1.2, aggro: 620, boss: true, lv: 72, mass: 12, slam: true, volley: 5, ranged: { shot: 5, range: 440, keep: 160 } },
+    magmaLord:       { n: 'Señor del Magma',     model: 'demon',    color: '#5a0f0f', glow: '#ff6a00', size: 70, hp: 1.35, dmg: 1.15, xp: 1, speed: 150, atkCd: 1.2, aggro: 620, boss: true, lv: 82, mass: 12, slam: true, volley: 6, ranged: { shot: 4, range: 450, keep: 160 } },
+    fallenArchangel: { n: 'Arcángel Caído',      model: 'dragon',   color: '#f8f4e6', glow: '#ffd43b', size: 70, hp: 1.4, dmg: 1.15, xp: 1, speed: 170, atkCd: 1.1, aggro: 640, boss: true, lv: 92, mass: 12, slam: true, volley: 7, ranged: { shot: 1, range: 460, keep: 160 } },
+    chaosGod:        { n: 'Dios del Caos',       model: 'dragon',   color: '#14001f', glow: '#ff00ea', size: 86, hp: 1.6, dmg: 1.2, xp: 1, speed: 160, atkCd: 1.1, aggro: 680, boss: true, lv: 105, mass: 15, slam: true, volley: 8, ranged: { shot: 4, range: 470, keep: 170 } },
     // Jefe de evento: aparece cada tanto en una zona al azar (nivel según los jugadores)
     colossus:   { n: 'Coloso Ancestral',     model: 'golem',    color: '#7a5cff', glow: '#ff3bff', size: 82, hp: 2.4, dmg: 1.0, xp: 2, speed: 130, atkCd: 1.4, aggro: 650, boss: true, lv: 10, mass: 12, slam: true, volley: 5,
                   ranged: { shot: 4, range: 440, keep: 160 }, event: true },
@@ -92,7 +130,8 @@ const WORLD = {
   },
   // Decoración: árboles, rocas, cactus, casas...
   decor() {
-    const r = this.rng(this.SEED + 1), D = { tree: [], pine: [], dead: [], mush: [], rock: [], cactus: [], lavapool: [], house: [], bones: [], icepine: [], ice: [], pillar: [], rubble: [] };
+    const r = this.rng(this.SEED + 1), D = { tree: [], pine: [], dead: [], mush: [], rock: [], cactus: [], lavapool: [], house: [], bones: [], icepine: [], ice: [], pillar: [], rubble: [],
+               palm: [], redrock: [], shadowtree: [], crystal: [], obsrock: [], cloud: [], chaosspike: [] };
     const lairs = this.spawns().filter(s => s.boss);   // las guaridas de los jefes quedan despejadas
     const scatter = (list, zi, n, size) => {
       const Z = this.ZONES[zi];
@@ -109,6 +148,13 @@ const WORLD = {
     scatter(D.rock, 4, 240, [0.8, 2.2]); scatter(D.lavapool, 4, 100, [0.8, 1.8]); scatter(D.dead, 4, 80, [0.8, 1.2]);
     scatter(D.icepine, 5, 300, [0.9, 1.7]); scatter(D.ice, 5, 160, [0.6, 1.6]);
     scatter(D.pillar, 6, 200, [0.7, 1.4]); scatter(D.rubble, 6, 220, [0.6, 1.5]); scatter(D.dead, 6, 120, [0.8, 1.3]); scatter(D.bones, 6, 80, [0.8, 1.3]);
+    scatter(D.palm, 7, 700, [0.9, 1.7]); scatter(D.tree, 7, 300, [1.2, 2]); scatter(D.mush, 7, 150, [0.8, 1.6]);
+    scatter(D.redrock, 8, 700, [0.8, 2.4]); scatter(D.cactus, 8, 200, [0.8, 1.4]); scatter(D.bones, 8, 150, [0.8, 1.3]);
+    scatter(D.shadowtree, 9, 800, [0.9, 1.7]); scatter(D.mush, 9, 200, [0.6, 1.4]); scatter(D.bones, 9, 120, [0.8, 1.3]);
+    scatter(D.crystal, 10, 700, [0.6, 2]); scatter(D.ice, 10, 200, [0.6, 1.4]);
+    scatter(D.obsrock, 11, 600, [0.8, 2.4]); scatter(D.lavapool, 11, 250, [0.8, 1.8]);
+    scatter(D.cloud, 12, 600, [0.8, 1.8]); scatter(D.pillar, 12, 250, [0.8, 1.4]);
+    scatter(D.chaosspike, 13, 700, [0.7, 2]); scatter(D.obsrock, 13, 250, [0.8, 1.8]);
     for (let k = 0; k < 9; k++) {           // casas del pueblo, en círculo alrededor de la plaza
       const a = k / 9 * Math.PI * 2 + 0.3, d = 230;
       D.house.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, s: 0.9 + r() * 0.3, rot: -a + Math.PI / 2 });
@@ -127,17 +173,22 @@ WORLD.NPCS = [
 WORLD.NPC_RANGE = 90;
 // Viaje rápido: el Portal te lleva a la entrada de cada zona (si tenés el nivel)
 WORLD.travelSpot = zi => { const Z = WORLD.ZONES[zi], a = (zi * 90 + 225) * Math.PI / 180, d = Z.r0 + 160; return { x: Math.cos(a) * d, y: Math.sin(a) * d }; };
-WORLD.inDungeon = x => x > 15000;
+WORLD.inDungeon = x => x > 30000;
 
 // Mazmorras: 3 salas en fila (oleada, élites, jefe), lejos del mundo
 const DUNGEON = {
-  O: { x: 20000, y: 0 }, ROOM_R: 380, GAP: 1000, ROOMS: 3, CORR: 70,
+  O: { x: 40000, y: 0 }, ROOM_R: 380, GAP: 1000, ROOMS: 3, CORR: 70,
   LIST: [
     { n: 'Cripta Olvidada',        e: '⚰️', lv: 5,  zone: 2, mobs: ['skeleton', 'spider', 'slime'],     boss: 'boneLord',    bossLv: 9,  floor: '#3d3547' },
     { n: 'Fortaleza del Desierto', e: '🏰', lv: 12, zone: 3, mobs: ['scorpion', 'sandGolem', 'skeleton'], boss: 'bigScorpion', bossLv: 16, floor: '#6b5a3a' },
     { n: 'Abismo de Fuego',        e: '🔥', lv: 18, zone: 4, mobs: ['demon', 'lavaGolem'],               boss: 'lavaDragon',  bossLv: 23, floor: '#3a2224' },
     { n: 'Ciudadela Helada',       e: '🧊', lv: 23, zone: 5, mobs: ['iceWolf', 'yeti', 'iceArcher'],     boss: 'frostGiant',  bossLv: 28, floor: '#5a7590' },
     { n: 'Trono del Rey Caído',    e: '👑', lv: 28, zone: 6, mobs: ['wraith', 'fallenKnight'],           boss: 'fallenKing',  bossLv: 34, floor: '#2a2533' },
+    { n: 'Templo de la Serpiente', e: '🐍', lv: 38, zone: 7,  mobs: ['venomSpider', 'treant', 'jungleCat'],  boss: 'serpentQueen',    bossLv: 45,  floor: '#2f4a2a' },
+    { n: 'Cripta del Lich',        e: '💀', lv: 58, zone: 9,  mobs: ['shadowWolf', 'darkMage', 'ghoul'],     boss: 'lich',            bossLv: 65,  floor: '#2b2238' },
+    { n: 'Forja de Obsidiana',     e: '⚒️', lv: 78, zone: 11, mobs: ['magmaHound', 'fireDemon', 'obsGolem'], boss: 'magmaLord',       bossLv: 85,  floor: '#2a1410' },
+    { n: 'Puertas del Cielo',      e: '👼', lv: 86, zone: 12, mobs: ['angelKnight', 'skyArcher', 'seraph'],  boss: 'fallenArchangel', bossLv: 94,  floor: '#c9c3b0' },
+    { n: 'Corazón del Caos',       e: '🌌', lv: 95, zone: 13, mobs: ['chaosDemon', 'voidGolem', 'voidWisp'], boss: 'chaosGod',        bossLv: 108, floor: '#1a0f26' },
   ],
   room(k) { return { x: this.O.x + k * this.GAP, y: this.O.y }; },
   entry() { return { x: this.O.x - this.ROOM_R + 90, y: this.O.y }; },
@@ -176,6 +227,15 @@ const QUESTS = [
   { id: 'q20', n: '¡Abajo el Rey Caído!',      lv: 30, kill: 'fallenKing',  count: 1,  xp: 9000, chest: true },
   { id: 'q21', n: 'Cazador de colosos',        lv: 8,  kill: 'colossus',    count: 1,  xp: 2500, chest: true },
 ];
+// Misiones de las tierras lejanas (se arman solas: una por monstruo y una por jefe de cada zona)
+WORLD.ZONES.slice(7).forEach((Z, k) => {
+  Z.mobs.forEach((id, j) => {
+    const T = WORLD.MOBS[id], lv = Z.lv[0] + j * 3;
+    QUESTS.push({ id: `z${k + 7}m${j}`, n: `Cazá ${T.n.toLowerCase()}s`, lv, kill: id, count: 10, xp: Math.round(WORLD.mobXp(T, lv + 2) * 12) });
+  });
+  const B = WORLD.MOBS[Z.boss];
+  QUESTS.push({ id: `z${k + 7}b`, n: `¡Derrotá al ${B.n}!`, lv: Z.lv[1], kill: Z.boss, count: 1, xp: Math.round(WORLD.mobXp(B, B.lv) * 1.5), chest: true });
+});
 
 // Tienda del Mercader
 const SHOP = [

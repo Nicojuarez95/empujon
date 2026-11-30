@@ -13,12 +13,22 @@ const ACHIEVEMENTS = [
   { id: 'b25',    e: '🏆', n: 'Leyenda de los jefes',   d: 'Derrotá 25 jefes',                  stat: 'bosses',   goal: 25,   xp: 5000 },
   { id: 'ev1',    e: '🚨', n: 'Cazador de colosos',     d: 'Derrotá al Coloso Ancestral de un evento', stat: 'events', goal: 1, xp: 1500 },
   { id: 'd1',     e: '🌀', n: 'Explorador',             d: 'Completá una mazmorra',             stat: 'dungeons', goal: 1,    xp: 600 },
-  { id: 'dall',   e: '🗝️', n: 'Señor de las mazmorras', d: 'Completá las 5 mazmorras distintas', stat: 'dmask',   goal: 5,    xp: 8000 },
-  { id: 'ruins',  e: '🏚️', n: 'Hasta el fin del mundo', d: 'Llegá a la Ciudad en ruinas',       stat: 'ruins',    goal: 1,    xp: 1000 },
+  { id: 'dall',   e: '🗝️', n: 'Señor de las mazmorras', d: 'Completá las 10 mazmorras distintas', stat: 'dmask',  goal: 10,   xp: 50000 },
+  { id: 'd5',     e: '🔑', n: 'Explorador veterano',     d: 'Completá 5 mazmorras distintas',  stat: 'dmask',    goal: 5,    xp: 8000 },
+  { id: 'ruins',  e: '🏚️', n: 'Hasta el fin del mundo', d: 'Llegá a la Ciudad en ruinas (con nivel 26 o más)',       stat: 'ruins',    goal: 1,    xp: 1000 },
   { id: 'q10',    e: '📜', n: 'Mano derecha del Capitán', d: 'Cobrá 10 misiones',               stat: 'quests',   goal: 10,   xp: 1500 },
   { id: 'lv10',   e: '⭐', n: 'Aventurero',             d: 'Llegá a nivel 10',                  stat: 'level',    goal: 10,   xp: 500 },
   { id: 'lv20',   e: '🌟', n: 'Veterano',               d: 'Llegá a nivel 20',                  stat: 'level',    goal: 20,   xp: 2500 },
-  { id: 'lv30',   e: '💫', n: 'Leyenda',                d: 'Llegá a nivel 30',                  stat: 'level',    goal: 30,   xp: 10000 },
+  { id: 'lv30',   e: '💫', n: 'Héroe',                  d: 'Llegá a nivel 30',                  stat: 'level',    goal: 30,   xp: 10000 },
+  { id: 'lv50',   e: '🔥', n: 'Campeón',                d: 'Llegá a nivel 50',                  stat: 'level',    goal: 50,   xp: 30000 },
+  { id: 'lv80',   e: '👼', n: 'Semidiós',               d: 'Llegá a nivel 80',                  stat: 'level',    goal: 80,   xp: 80000 },
+  { id: 'lv100',  e: '🌌', n: 'Leyenda eterna',         d: 'Llegá a nivel 100',                 stat: 'level',    goal: 100,  xp: 150000 },
+  { id: 'far',    e: '🌴', n: 'Tierras lejanas',        d: 'Llegá a la Selva Esmeralda (con nivel 31 o más)',        stat: 'farzone',  goal: 7,    xp: 5000 },
+  { id: 'abyss',  e: '🌀', n: 'Al borde del mundo',     d: 'Llegá al Abismo del Caos (con nivel 91 o más)',          stat: 'farzone',  goal: 13,   xp: 40000 },
+  { id: 'myth',   e: '🔴', n: 'Mítico',                 d: 'Conseguí un objeto Mítico',         stat: 'maxTier',  goal: 4,    xp: 3000 },
+  { id: 'divine', e: '💠', n: 'Divino',                 d: 'Conseguí un objeto Divino',         stat: 'maxTier',  goal: 5,    xp: 20000 },
+  { id: 'ances',  e: '✨', n: 'Ancestral',              d: 'Conseguí un objeto Ancestral',      stat: 'maxTier',  goal: 6,    xp: 60000 },
+  { id: 'setanc', e: '👑', n: 'Set Ancestral completo', d: 'Equipá las 4 piezas Ancestrales',   stat: 'setTier',  goal: 6,    xp: 100000 },
   { id: 'up7',    e: '✨', n: 'Brillo propio',          d: 'Mejorá un objeto a +7',             stat: 'maxPlus',  goal: 7,    xp: 500 },
   { id: 'up10',   e: '🔆', n: 'Herrero experto',        d: 'Mejorá un objeto a +10',            stat: 'maxPlus',  goal: 10,   xp: 1500 },
   { id: 'up15',   e: '🌈', n: 'Obra maestra',           d: 'Mejorá un objeto a +15',            stat: 'maxPlus',  goal: 15,   xp: 8000 },
@@ -28,11 +38,12 @@ const ACHIEVEMENTS = [
 ];
 
 const Ach = {
-  stats: {}, got: {},
+  stats: {}, got: {}, loadedKey: null,
   key() { return 'emp-ach:' + (Account.user ? Account.user.username.toLowerCase() : 'invitado'); },
   // Con cuenta se guardan en la nube (iguales en el celu y en la compu); como invitado, en este celular.
   load() {
     let d = {}; try { d = JSON.parse(localStorage.getItem(this.key()) || '{}'); } catch (_) {}
+    this.loadedKey = this.key();
     this.stats = { ...(d.stats || {}) }; this.got = { ...(d.got || {}) };
     const c = Account.user && Account.user.ach;
     if (c) {   // junta lo de la nube con lo que haya en este celular (no se pierde nada)
@@ -40,6 +51,7 @@ const Ach = {
       for (const k in c.got || {}) this.got[k] = this.got[k] || c.got[k];
     }
     this.bump('level', Profile.level, true, true);
+    Inventory.checkAch();
     this.save();
   },
   data() { return { stats: this.stats, got: this.got }; },
@@ -49,6 +61,7 @@ const Ach = {
   },
   // Suma (o guarda el máximo) de una estadística y revisa si se cumplió algún logro
   bump(stat, v = 1, max = false, quiet = false) {
+    if (this.loadedKey !== this.key()) return;   // todavía no se cargaron los de esta cuenta
     const old = this.stats[stat] || 0;
     this.stats[stat] = max ? Math.max(old, v) : old + v;
     if (this.stats[stat] === old) return;
@@ -67,7 +80,7 @@ const Ach = {
   dungeon(i) {
     this.bump('dungeons');
     const mask = (this.stats.dbits || 0) | (1 << i); this.stats.dbits = mask;
-    let n = 0; for (let k = 0; k < 8; k++) if (mask & (1 << k)) n++;
+    let n = 0; for (let k = 0; k < 16; k++) if (mask & (1 << k)) n++;
     this.bump('dmask', n, true);
   },
   count() { return ACHIEVEMENTS.filter(A => this.got[A.id]).length; },

@@ -355,7 +355,7 @@ const PvE = {
     const out = ps.filter(p => p.alive && !WORLD.inDungeon(p.x) && WORLD.zoneIndex(p.x, p.y) > 0);
     if (!out.length) { this.eventT = 45; return; }
     const who = out[Math.floor(Math.random() * out.length)], zi = WORLD.zoneIndex(who.x, who.y), Z = WORLD.ZONES[zi];
-    const avg = ps.reduce((a, p) => a + p.lv, 0) / ps.length, lv = Math.max(Z.lv[0] + 2, Math.min(34, Math.round(avg + 3)));
+    const avg = ps.reduce((a, p) => a + p.lv, 0) / ps.length, lv = Math.max(Z.lv[0] + 2, Math.min(105, Math.round(avg + 3)));
     const a = Math.random() * Math.PI * 2, d = Z.r0 + 150 + Math.random() * (Z.r1 - Z.r0 - 300);
     const m = this.makeMob({ type: 'colossus', zone: zi, x: Math.cos(a) * d, y: Math.sin(a) * d, lv, boss: true });
     m.maxHp = m.hp = Math.round(m.maxHp * (0.6 + 0.4 * ps.length));   // más fuerte con más jugadores

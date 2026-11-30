@@ -54,7 +54,7 @@ const Quests = {
     delete this.active[q.id]; this.done[q.id] = (this.done[q.id] || 0) + 1; this.save();
     UI.gainXp(q.xp, 'quest'); Ach.bump('quests');
     UI.toast(`📜 Recompensa: +${q.xp} XP y ${Math.floor(q.xp / 2)} 🪙`, 'level');
-    if (q.chest) await Inventory.questChest();
+    if (q.chest) await Inventory.questChest(q.lv);
     Panel.refresh();
   },
   // Lista chiquita de misiones activas debajo del minimapa

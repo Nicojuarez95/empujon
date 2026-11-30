@@ -6,7 +6,7 @@ export default route(['POST'], async req => {
   const id = await userIdFrom(req);
   const b = readBody(req);
   await ensureSchema();
-  const w = weekId(), x = clampInt(b.xp, 0, 5000);
+  const w = weekId(), x = clampInt(b.xp, 0, 60000);
   // Logros: se juntan con lo que ya hay en la nube (si jugás en dos dispositivos no se pierde nada)
   let ach = null, quests = null;
   if (b.ach || b.quests) {

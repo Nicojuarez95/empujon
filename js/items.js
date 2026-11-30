@@ -11,6 +11,9 @@
     { n: 'Épico',      g: { m: 'Épico', f: 'Épica', fp: 'Épicas' },                  color: '#b06bff', mult: 1.75 },
     { n: 'Legendario', g: { m: 'Legendario', f: 'Legendaria', fp: 'Legendarias' },   color: '#ffb02e', mult: 2.25 },
     { n: 'Mítico',     g: { m: 'Mítico', f: 'Mítica', fp: 'Míticas' },               color: '#ff3b6b', mult: 3 },
+    // Solo en las tierras lejanas: Divino desde el nivel 61, Ancestral (lo mejor del juego) desde el 81
+    { n: 'Divino',     g: { m: 'Divino', f: 'Divina', fp: 'Divinas' },               color: '#00e5ff', mult: 4 },
+    { n: 'Ancestral',  g: { m: 'Ancestral', f: 'Ancestral', fp: 'Ancestrales' },     color: '#fff1a8', mult: 5.2 },
   ];
   // Cada tipo de objeto mejora una estadística
   const SLOTS = {
@@ -35,7 +38,7 @@
     return { fly: Math.min(3.5, B.fly * (1 + 0.2 * it.t) * (1 + 0.04 * it.p)), flySpeed: B.speed + 0.04 * it.t + 0.01 * it.p };
   }
   const MAX_PLUS = 15, MAX_ITEMS = 40;
-  const DROP = [60, 26, 10, 3.5, 0.5];                  // probabilidad de cada tier (%)
+  const DROP = [60, 26, 10, 3.5, 0.5, 0.12, 0.02];      // probabilidad base de cada tier (%)
   // Probabilidad de pasar de +p a +p+1. Si falla desde +7, baja un nivel.
   const CHANCE = [100, 100, 100, 100, 100, 100, 60, 50, 45, 40, 35, 30, 25, 20, 15];
 
@@ -46,17 +49,29 @@
     if (!it || !SLOTS[it.s] || (slot && it.s !== slot)) return null;
     return { s: it.s, b: clampI(it.b, 0, SLOTS[it.s].bases.length - 1), t: clampI(it.t, 0, TIERS.length - 1), p: clampI(it.p, 0, MAX_PLUS) };
   }
-  // Tira un objeto al azar. luck > 0 sube la chance de tiers altos.
-  function roll(luck = 0, rnd = Math.random) {
+  // Tira un objeto al azar. luck > 0 sube la chance de tiers altos. cap = tier máximo posible, min = mínimo.
+  function roll(luck = 0, rnd = Math.random, cap = 4, min = 0) {
     const ws = SLOT_IDS.map(k => SLOTS[k].weight), wt = ws.reduce((a, b) => a + b, 0);
     let rs = rnd() * wt, si = 0;
     while (si < ws.length - 1 && rs >= ws[si]) { rs -= ws[si]; si++; }
     const s = SLOT_IDS[si];
-    const w = DROP.map((x, i) => i ? x * (1 + luck * i) : x), tot = w.reduce((a, b) => a + b, 0);
+    const w = DROP.map((x, i) => i > cap || i < min ? 0 : i ? x * (1 + luck * i) : x), tot = w.reduce((a, b) => a + b, 0);
     let r = rnd() * tot, t = 0;
-    while (t < w.length - 1 && r >= w[t]) { r -= w[t]; t++; }
+    while (t < w.length - 1 && (r >= w[t] || !w[t])) { r -= w[t]; t++; }
     const p = rnd() < 0.25 ? 1 + Math.floor(rnd() * 3) : 0;
     return { s, b: Math.floor(rnd() * SLOTS[s].bases.length), t, p };
+  }
+  // Botín de monstruos según la zona (1 a 13). Cuanto más lejos, mejores objetos:
+  // hasta Épico en el bosque y el pantano, Mítico desde el volcán, Divino desde el nivel 61 y Ancestral desde el 81.
+  function zoneCap(zone) { return zone >= 12 ? 6 : zone >= 10 ? 5 : zone >= 4 ? 4 : zone >= 3 ? 3 : 2; }
+  function zoneRoll(zone, boss, rnd = Math.random) {
+    const cap = zoneCap(zone), min = zone >= 12 ? (boss ? 4 : 2) : zone >= 10 ? (boss ? 3 : 1) : zone >= 7 ? (boss ? 2 : 1) : 0;
+    const it = roll(0.15 * zone + (boss ? 1.5 : 0), rnd, cap, min);
+    // Chance extra de lo mejor en las zonas altas (para que entre el nivel 80 y 90 se pueda tener todo Ancestral)
+    const r = rnd();
+    if (cap >= 6 && r < (boss ? 0.12 : 0.012)) it.t = 6;
+    else if (cap >= 5 && r < (boss ? 0.35 : 0.05)) it.t = Math.max(it.t, 5);
+    return it;
   }
   const upgradeCost = it => 40 * (it.p + 1) * (it.t + 1);
   const sellValue = it => 15 * (it.t + 1) * (it.p + 1);
@@ -78,15 +93,15 @@
       const it = gear && gear[s]; if (!it) continue;
       if (s === 'wings') { Object.assign(out, flyStats(it)); continue; }
       const v = bonus(it), st = SLOTS[s].stat;
-      if (st === 'cdr') out.cdr = Math.max(0.6, 1 - v); else out[st] = 1 + Math.min(v, 0.6);
+      if (st === 'cdr') out.cdr = Math.max(0.5, 1 - v); else out[st] = 1 + Math.min(v, 1);
     }
     const sb = setBonus(gear);
-    if (sb) { out.knock *= 1 + sb.pct; out.mass *= 1 + sb.pct; out.speed *= 1 + sb.pct / 2; if (sb.pieces === 4) out.cdr = Math.max(0.55, out.cdr * (1 - sb.pct / 2)); }
+    if (sb) { out.knock *= 1 + sb.pct; out.mass *= 1 + sb.pct; out.speed *= 1 + Math.min(0.25, sb.pct / 2); if (sb.pieces === 4) out.cdr = Math.max(0.45, out.cdr * (1 - Math.min(0.2, sb.pct / 2))); }
     return out;
   }
   // Sets: con 3 o 4 piezas (arma, armadura, botas, anillo) del mismo tier o mejor, bonus extra a todo
   const SET_SLOTS = ['weapon', 'armor', 'boots', 'ring'];
-  const SET_NAMES = ['', 'Set del Explorador', 'Set del Campeón', 'Set del Dragón', 'Set de los Dioses'];
+  const SET_NAMES = ['', 'Set del Explorador', 'Set del Campeón', 'Set del Dragón', 'Set de los Dioses', 'Set Divino', 'Set Ancestral'];
   function setBonus(gear) {
     const ts = SET_SLOTS.map(s => gear && gear[s] ? gear[s].t : -1).sort((a, b) => b - a);
     const t4 = ts[3], t3 = ts[2];
@@ -100,5 +115,5 @@
   const glow = p => p >= 13 ? 4 : p >= 10 ? 3 : p >= 7 ? 2 : p >= 4 ? 1 : 0;
 
   root.ItemsCore = { TIERS, SLOTS, SLOT_IDS, MAX_PLUS, MAX_ITEMS, CHANCE, clampI, bonus, flyStats, clean, roll,
-                     upgradeCost, sellValue, upgrade, name, emoji, statText, gearStats, glow, setBonus, needsGem, SET_NAMES };
+                     upgradeCost, sellValue, upgrade, name, emoji, statText, gearStats, glow, setBonus, needsGem, SET_NAMES, zoneCap, zoneRoll };
 })(typeof window !== 'undefined' ? window : globalThis);

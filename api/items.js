@@ -32,13 +32,15 @@ export default route(['POST'], async req => {
     }
   } else if (b.action === 'pveloot') {
     // Botín de monstruos (modo Aventura). Límite: uno cada 12 s, y de jefe uno cada 80 s.
-    const zone = clampInt(b.zone, 1, 6), boss = !!b.boss;
+    const zone = clampInt(b.zone, 1, 13), boss = !!b.boss;
     const ok = boss
       ? await sql`update empujon_players set last_boss = now() where id = ${pid} and (last_boss is null or last_boss < now() - interval '80 seconds') returning id`
       : await sql`update empujon_players set last_pve = now() where id = ${pid} and (last_pve is null or last_pve < now() - interval '12 seconds') returning id`;
     if (!ok.length) out.reason = 'cooldown';
     else {
-      const it = IC.roll(0.15 * zone + (boss ? 1.5 : 0));
+      // El servidor revisa que la zona corresponda al nivel del jugador (no podés pedir botín de una zona que no alcanzás)
+      const [me] = await sql`select xp from empujon_players where id = ${pid}`;
+      const it = IC.zoneRoll(Math.min(zone, maxZoneFor(me ? me.xp : 0)), boss);
       const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
       if (n >= IC.MAX_ITEMS) { out.soldFull = IC.sellValue(it); await sql`update empujon_players set gold = gold + ${out.soldFull} where id = ${pid}`; }
       else { const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`; it.id = Number(row.id); }
@@ -89,11 +91,14 @@ export default route(['POST'], async req => {
     const ok = await sql`update empujon_players set potions = potions - 1 where id = ${pid} and potions > 0 returning id`;
     if (!ok.length) throw new HttpError(400, 'No tenés pociones');
   } else if (b.action === 'questchest') {
-    // Cofre de misión de jefe/mazmorra: uno cada 3 minutos
+    // Cofre de misión de jefe/mazmorra: uno cada 3 minutos (mejor cuanto más alta la misión)
+    const qlv = clampInt(b.lv, 1, 100);
     const ok = await sql`update empujon_players set last_quest = now() where id = ${pid} and (last_quest is null or last_quest < now() - interval '3 minutes') returning id`;
     if (!ok.length) out.reason = 'cooldown';
     else {
-      const it = IC.roll(1.2);
+      const [me] = await sql`select xp from empujon_players where id = ${pid}`;
+      const z = Math.min(maxZoneFor(me ? me.xp : 0), qlv >= 81 ? 12 : qlv >= 61 ? 10 : qlv >= 31 ? 7 : 4);
+      const it = z >= 7 ? IC.zoneRoll(z, true) : IC.roll(1.2);
       const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
       if (n >= IC.MAX_ITEMS) { out.soldFull = IC.sellValue(it); await sql`update empujon_players set gold = gold + ${out.soldFull} where id = ${pid}`; }
       else { const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`; it.id = Number(row.id); }
@@ -165,6 +170,16 @@ export default route(['POST'], async req => {
   return { ...out, gold: p.gold, potions: p.potions, gems: p.gems, items: await loadItems(pid) };
 });
 
+// Zona más lejana que corresponde al nivel del jugador (para no dar botín de zonas que no alcanza)
+function maxZoneFor(xp) {
+  const lv = globalThis.levelFromXpApi(xp);
+  let z = 1; for (const [min, zone] of [[6, 2], [11, 3], [16, 4], [21, 5], [26, 6], [31, 7], [41, 8], [51, 9], [61, 10], [71, 11], [81, 12], [91, 13]]) if (lv >= min - 2) z = zone;
+  return z;
+}
+globalThis.levelFromXpApi = xp => {
+  const need = l => Math.round(50 * l * (l - 1) * (1 + Math.max(0, l - 30) / 35));   // igual que xpForLevel en js/config.js
+  let l = 1; while (l < 100 && xp >= need(l + 1)) l++; return l;
+};
 // ¿El jugador tiene esos objetos (sin equipar) y esas monedas?
 async function checkOwns(pid, ids, gold) {
   if (ids.length) {

@@ -3,7 +3,7 @@
 Juego multijugador en 3D para el navegador (celular o compu), hasta 8 jugadores. Dos modos:
 
 - **⚔️ Arena (PvP):** tirá a tus amigos a la lava, el último en pie gana.
-- **🌍 Aventura (PvE):** mundo abierto con 7 zonas por nivel (pueblo, bosque, pantano, desierto, volcán, tundra, ruinas; niveles 1 a 30),
+- **🌍 Aventura (PvE):** mundo abierto con 14 zonas por nivel (del pueblo al Abismo del Caos; niveles 1 a 100, lo mejor del juego desde el 81),
   monstruos, un jefe por zona, vida y daño, botín y experiencia. En el pueblo: 🛒 Mercader (pociones y cofres),
   📜 Capitán (misiones) y 🌀 Portal a 3 mazmorras de 3 salas con jefe final.
 
@@ -100,6 +100,8 @@ Si cambiás cómo se comunican los celulares, cambiá `CONFIG.PREFIX` para que n
 versiones viejas y nuevas en la misma sala.
 
 ## Ideas para seguir
+
+- Resets: al llegar a nivel 100 volver a empezar con ventajas y sets nuevos.
 
 - Más mapas de Arena (hielo, plataformas que se rompen, obstáculos).
 - Servidor dedicado si algún día juegan muchas salas a la vez o se quiere evitar trampas.
