@@ -36,6 +36,41 @@ button:disabled { cursor:default; filter:none; opacity:.5; }
 .eq.sel { border-color:var(--accent); background:#2a1a12; }
 .eqdesc { display:block; color:#ffb08a; font-size:12px; margin-top:3px; min-height:1em; }
 
+/* ---------- Inventario ---------- */
+button.invbtn { margin:8px 0 2px; }
+#inv { position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:40; display:flex; align-items:flex-start; justify-content:center; padding:16px; overflow:auto; }
+#inv[hidden] { display:none; }
+.inv-card { background:var(--panel); border-radius:16px; padding:16px; width:min(480px,100%); }
+.inv-head { display:flex; align-items:center; gap:10px; }
+.inv-head h2 { margin:0; color:var(--accent); font-size:22px; flex:1; }
+.inv-head b { color:#ffd43b; }
+.inv-eq { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:12px 0; }
+.eqslot { display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--muted); }
+.inv-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(58px,1fr)); gap:8px; }
+.it { --tc:#c9c9c9; position:relative; width:100%; aspect-ratio:1; margin:0; padding:0; border-radius:12px; background:#0f0a14;
+      border:3px solid var(--tc); display:flex; align-items:center; justify-content:center; font-size:28px; color:#fff; }
+.it.empty { border:2px dashed #3b2d48; color:#3b2d48; font-size:18px; }
+.it.sel { outline:3px solid #fff; outline-offset:2px; }
+.it .ip { position:absolute; right:3px; bottom:1px; font-size:13px; font-weight:900; color:#fff; text-shadow:0 0 4px #000, 0 0 2px #000; }
+.it .iq { position:absolute; left:4px; top:2px; font-size:10px; font-weight:900; color:#1a0d05; background:var(--tc); border-radius:4px; padding:0 3px; }
+/* Brillo según el nivel de mejora (como en MU) */
+.it.g1 { box-shadow:0 0 8px var(--tc); }
+.it.g2 { box-shadow:0 0 14px 2px var(--tc); animation:glow2 1.6s ease-in-out infinite; }
+.it.g3 { box-shadow:0 0 20px 5px var(--tc), inset 0 0 12px var(--tc); animation:glow2 1s ease-in-out infinite; }
+.it.g4 { border-color:#fff; animation:rainbow 2s linear infinite; }
+@keyframes glow2 { 50% { box-shadow:0 0 26px 7px var(--tc), inset 0 0 10px var(--tc); } }
+@keyframes rainbow { 0% { box-shadow:0 0 22px 6px #ff3b6b; } 25% { box-shadow:0 0 22px 6px #ffd43b; } 50% { box-shadow:0 0 22px 6px #69db7c; }
+                     75% { box-shadow:0 0 22px 6px #4dabff; } 100% { box-shadow:0 0 22px 6px #ff3b6b; } }
+#invDetail { background:#0f0a14; border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+#invDetail[hidden] { display:none; }
+.dname { font-weight:900; font-size:18px; }
+.dstat { color:var(--muted); font-size:13px; margin:2px 0 6px; }
+.drow { display:flex; gap:6px; flex-wrap:wrap; }
+.drow button { width:auto; flex:1; margin:2px 0; padding:8px 10px; font-size:13px; }
+.dwarn { color:#ffb08a; font-size:12px; }
+#invMsg { min-height:1.2em; margin:4px 0 8px; color:#ffd43b; font-weight:700; text-align:center; }
+#invMsg.good { color:#69db7c; }
+
 /* ---------- Instalar ---------- */
 button.install { background:linear-gradient(90deg,#ffb02e,#ff7a3d); font-size:17px; margin:4px 0 10px; }
 button.install[hidden] { display:none; }

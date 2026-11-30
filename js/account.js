@@ -24,31 +24,33 @@ const Account = {
   async init() {
     try { this.token = localStorage.getItem('emp-token'); } catch (_) {}
     if (!this.token || !this.available) return;
-    try { this.apply((await this.api('me')).profile); }
+    try { const d = await this.api('me'); this.apply(d.profile, d.items); }
     catch (e) { if (e.status === 401) this.logout(); }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flush(); });
   },
   setToken(t) { this.token = t; try { localStorage.setItem('emp-token', t); } catch (_) {} },
-  apply(profile) {
+  apply(profile, items) {
     this.user = profile;
     Profile.useAccount(profile);
+    Inventory.fromServer(items || [], profile.gold || 0);
     UI.refreshMenu();
   },
 
   async register(username, password) {
-    const local = Profile.guestData();
-    const d = await this.api('register', { username, password, xp: local.xp, cls: local.cls, eq: local.eq });
-    this.setToken(d.token); this.apply(d.profile);
+    const local = Profile.guestData(), inv = Inventory.guestData();
+    const d = await this.api('register', { username, password, xp: local.xp, cls: local.cls, eq: local.eq, items: inv.items, gold: inv.gold });
+    this.setToken(d.token); this.apply(d.profile, d.items);
+    try { localStorage.removeItem('emp-inv'); } catch (_) {}   // los objetos ya están en la cuenta
   },
   async login(username, password) {
     const d = await this.api('login', { username, password });
-    this.setToken(d.token); this.apply(d.profile);
+    this.setToken(d.token); this.apply(d.profile, d.items);
   },
   logout() {
     this.flush();
     this.token = null; this.user = null;
     try { localStorage.removeItem('emp-token'); } catch (_) {}
-    Profile.useLocal(); UI.refreshMenu();
+    Profile.useLocal(); Inventory.loadLocal(); UI.refreshMenu();
   },
 
   // Lo ganado en la partida se junta y se guarda cada pocos segundos
@@ -71,6 +73,7 @@ const Account = {
     try {
       const d = await this.api('progress', { ...send, cls: Profile.data.cls, eq: Profile.data.eq });
       this.user = d.profile;
+      Inventory.fromServer(null, d.profile.gold + Math.floor(this.pending.xp / 2));
       UI.cloudStatus('☁️ Guardado');
     } catch (e) {
       // Si falla, se reintenta más tarde con lo acumulado

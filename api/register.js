@@ -1,6 +1,8 @@
 // POST /api/register { username, password, xp?, cls?, eq? } → crea la cuenta
 import bcrypt from 'bcryptjs';
-import { route, readBody, ensureSchema, sql, makeToken, publicProfile, cleanEq, clampInt, HttpError } from './_lib.js';
+import { route, readBody, ensureSchema, sql, makeToken, publicProfile, loadItems, cleanEq, clampInt, HttpError } from './_lib.js';
+import '../js/items.js';
+const IC = globalThis.ItemsCore;
 
 const MAX_IMPORT_XP = 20000; // progreso de invitado que se puede traer al crear la cuenta
 
@@ -18,5 +20,16 @@ export default route(['POST'], async req => {
     on conflict do nothing
     returning *`;
   if (!rows.length) throw new HttpError(409, 'Ese usuario ya existe, elegí otro');
-  return { token: await makeToken(rows[0].id), profile: publicProfile(rows[0]) };
+  const id = rows[0].id;
+  // Se trae los objetos y monedas que tenía como invitado
+  const gold = clampInt(b.gold, 0, 5000);
+  if (gold) await sql`update empujon_players set gold = ${gold} where id = ${id}`;
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, IC.MAX_ITEMS);
+  const worn = new Set();
+  for (const raw of items) {
+    const it = IC.clean(raw); if (!it) continue;
+    const e = !!raw.e && !worn.has(it.s); if (e) worn.add(it.s);
+    await sql`insert into empujon_items (player_id, slot, base, tier, plus, equipped) values (${id}, ${it.s}, ${it.b}, ${it.t}, ${it.p}, ${e})`;
+  }
+  return { token: await makeToken(id), profile: { ...publicProfile(rows[0]), gold }, items: await loadItems(id) };
 });

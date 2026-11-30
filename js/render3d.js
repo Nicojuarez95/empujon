@@ -60,6 +60,12 @@ const Render = {
       scene.add(rock);
     }
 
+    // Textura de brillo (degradado radial) para los objetos que brillan
+    this.glowTex = canvasTex(64, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    });
     this.pmeshes = {};
     this.shadowGeo = new THREE.CircleGeometry(PR, 24);
     this.shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35 });
@@ -103,14 +109,75 @@ const Render = {
     shield.position.y = 24; shield.visible = false; g.add(shield);
     this.scene.add(g);
     return { g, body, torso, sh, aura, shield, wings, x: p.x, y: p.y, name: null, nameKey: '', emo: null, emoKey: -1,
-             buffSpr: null, buffKey: '', trailT: 0, key: [p.cl, p.c, p.back, p.hat].join('|'), lift: 0 };
+             buffSpr: null, buffKey: '', trailT: 0, key: [p.cl, p.c, p.back, p.hat].join('|'), lift: 0,
+             gearKey: '', gfx: null };
   },
   removePlayer(id) {
     const m = this.pmeshes[id]; if (!m) return;
-    disposeSprite(m.name); disposeSprite(m.emo); disposeSprite(m.buffSpr);
+    disposeSprite(m.name); disposeSprite(m.emo); disposeSprite(m.buffSpr); this.clearGearFx(m);
     this.scene.remove(m.g);
     m.g.traverse(o => { if (o.geometry && o.geometry !== this.shadowGeo) o.geometry.dispose(); });
     delete this.pmeshes[id];
+  },
+
+  // ---------- Brillo de los objetos (tipo MU) ----------
+  // gear = [tier, +nivel] de arma, armadura, botas y anillo (tier -1 = nada)
+  clearGearFx(m) {
+    if (!m.gfx) return;
+    for (const o of m.gfx.objs) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); o.material.dispose(); }
+    m.gfx = null;
+  },
+  glowSprite(color, size) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    s.scale.set(size, size, 1); return s;
+  },
+  gearFx(m, gear, now) {
+    const key = gear.join(',');
+    if (key !== m.gearKey) {
+      m.gearKey = key; this.clearGearFx(m);
+      const it = k => gear[k * 2] >= 0 ? { t: gear[k * 2], p: gear[k * 2 + 1], color: ItemsCore.TIERS[gear[k * 2]].color, g: ItemsCore.glow(gear[k * 2 + 1]) } : null;
+      const weapon = it(0), armor = it(1), boots = it(2), ring = it(3);
+      const all = [weapon, armor, boots, ring].filter(Boolean);
+      const best = all.sort((a, b) => b.p - a.p || b.t - a.t)[0];
+      const fx = m.gfx = { objs: [], orbit: [], armor: null };
+      // Arma: bola de luz en la mano, más grande cuanto más mejorada
+      if (weapon && weapon.g) {
+        const s = this.glowSprite(weapon.color, 14 + weapon.g * 12); s.position.set(CONFIG.PR + 2, 22, 8);
+        m.body.add(s); fx.objs.push(s); fx.weapon = s;
+      }
+      if (armor && armor.g) fx.armor = { color: armor.color, k: 0.12 * armor.g };
+      // Botas desde +7: luces en los pies
+      if (boots && boots.g >= 2) for (const x of [-7, 7]) {
+        const s = this.glowSprite(boots.color, 10 + boots.g * 4); s.position.set(x, 3, 0); m.body.add(s); fx.objs.push(s);
+      }
+      // Anillo desde +4: chispa en la otra mano
+      if (ring && ring.g) { const s = this.glowSprite(ring.color, 8 + ring.g * 5); s.position.set(-CONFIG.PR - 2, 18, 6); m.body.add(s); fx.objs.push(s); }
+      if (best && best.g >= 2) {      // +7: aura en el piso
+        const r = new THREE.Mesh(new THREE.RingGeometry(CONFIG.PR + 2, CONFIG.PR + 16, 40),
+          new THREE.MeshBasicMaterial({ color: best.color, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        r.rotation.x = -Math.PI / 2; r.position.y = 1.2; m.g.add(r); fx.objs.push(r); fx.ring = r;
+      }
+      if (best && best.g >= 3) {      // +10: partículas girando
+        const n = best.g >= 4 ? 8 : 4;
+        for (let k = 0; k < n; k++) { const s = this.glowSprite(best.color, 12); m.g.add(s); fx.objs.push(s); fx.orbit.push(s); }
+      }
+      if (best && best.g >= 4) {      // +13: columna de luz arcoíris
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(CONFIG.PR + 6, CONFIG.PR + 14, 150, 24, 1, true),
+          new THREE.MeshBasicMaterial({ color: best.color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        c.position.y = 75; m.g.add(c); fx.objs.push(c); fx.pillar = c; fx.rainbow = true;
+      }
+      fx.best = best;
+    }
+    const fx = m.gfx;
+    if (fx.weapon) { const k = 1 + Math.sin(now / 180) * 0.15; fx.weapon.material.opacity = 0.75 + Math.sin(now / 130) * 0.25; fx.weapon.scale.setScalar(fx.weapon.userData.s || (fx.weapon.userData.s = fx.weapon.scale.x)); fx.weapon.scale.multiplyScalar(k); }
+    if (fx.ring) { fx.ring.material.opacity = 0.4 + Math.sin(now / 200) * 0.2; fx.ring.rotation.z = now / 900; }
+    fx.orbit.forEach((s, k) => {
+      const a = now / 500 + k / fx.orbit.length * Math.PI * 2;
+      s.position.set(Math.cos(a) * 34, 18 + Math.sin(now / 300 + k) * 14, Math.sin(a) * 34);
+      if (fx.rainbow) s.material.color.setHSL((now / 2000 + k / fx.orbit.length) % 1, 1, 0.6);
+    });
+    if (fx.pillar) { fx.pillar.material.color.setHSL((now / 3000) % 1, 1, 0.55); fx.pillar.material.opacity = 0.12 + Math.sin(now / 250) * 0.05; }
+    return fx;
   },
 
   // ---------- Proyectiles, potenciadores y efectos ----------
@@ -233,8 +300,14 @@ const Render = {
       }
       m.shield.visible = !!shield;
       if (shield) { m.shield.material.opacity = 0.22 + Math.sin(now / 150) * 0.08; m.shield.scale.setScalar(1 + Math.sin(now / 200) * 0.05); }
-      m.torso.material.emissive.set(power ? '#ff2020' : speed ? '#b38f00' : '#000000');
-      m.torso.material.emissiveIntensity = power || speed ? 0.55 + Math.sin(now / 90) * 0.3 : 1;
+      const gfx = this.gearFx(m, p.gear || [], now);
+      if (power || speed) {
+        m.torso.material.emissive.set(power ? '#ff2020' : '#b38f00');
+        m.torso.material.emissiveIntensity = 0.55 + Math.sin(now / 90) * 0.3;
+      } else if (gfx.armor) {          // la armadura mejorada hace brillar el cuerpo
+        m.torso.material.emissive.set(gfx.armor.color);
+        m.torso.material.emissiveIntensity = gfx.armor.k * (0.75 + 0.25 * Math.sin(now / 250));
+      } else m.torso.material.emissive.set('#000000');
       if (speed && now - m.trailT > 55) { m.trailT = now; this.spawnFx(6, m.x, m.y); }
       const buffKey = [0, 1, 3].filter(k => bm & (1 << k)).map(k => POWERUPS[k].e).join('');
       if (buffKey !== m.buffKey) {

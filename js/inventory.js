@@ -1,0 +1,160 @@
+// =====================================================================
+//  INVENTARIO: objetos, monedas, botín de cada ronda y mejoras.
+//  Con cuenta todo lo decide el servidor (api/items.js); como invitado
+//  se guarda en este celular con las mismas reglas (js/items.js).
+// =====================================================================
+
+const Inventory = {
+  items: [], gold: 0, nextId: 1, sel: null, roundKos: 0, roundWon: false, roundTimer: null,
+
+  get remote() { return !!Account.user; },
+
+  // ---------- Datos ----------
+  loadLocal() {
+    let d = null; try { d = JSON.parse(localStorage.getItem('emp-inv') || 'null'); } catch (_) {}
+    this.items = (d && d.items || []).map(x => ({ ...ItemsCore.clean(x), id: x.id, e: !!x.e })).filter(x => x.s);
+    this.gold = d && d.gold || 0;
+    this.nextId = Math.max(1, ...this.items.map(x => x.id + 1));
+    this.refresh();
+  },
+  saveLocal() {
+    if (this.remote) return;
+    try { localStorage.setItem('emp-inv', JSON.stringify({ items: this.items, gold: this.gold })); } catch (_) {}
+  },
+  fromServer(items, gold) {
+    if (items) this.items = items;
+    if (typeof gold === 'number') this.gold = gold;
+    this.refresh(); this.sendGear();
+  },
+  guestData() { this.loadLocal(); return { items: this.items, gold: this.gold }; },
+  // Objetos equipados, para mandarle al anfitrión
+  gear() {
+    const g = {};
+    for (const it of this.items) if (it.e) g[it.s] = { s: it.s, b: it.b, t: it.t, p: it.p };
+    return g;
+  },
+  sendGear() { if (S.peer && (S.isHost || S.joined)) Net.sendCtl({ t: 'gear', gear: this.gear() }); },
+  addGold(n) {
+    this.gold += n;
+    if (!this.remote) this.saveLocal();
+    this.refresh();
+  },
+
+  // ---------- Botín al terminar la ronda ----------
+  onXp(n, why) {
+    this.addGold(Math.floor(n / 2));
+    if (why === 'ko') this.roundKos++;
+    if (why === 'win') this.roundWon = true;
+    if (why === 'round') {          // llega primero; esperamos un toque por si también ganaste
+      clearTimeout(this.roundTimer);
+      this.roundTimer = setTimeout(() => this.loot(), 600);
+    }
+  },
+  async loot() {
+    const won = this.roundWon, kos = this.roundKos;
+    this.roundWon = false; this.roundKos = 0;
+    let item = null, soldFull = 0;
+    if (this.remote) {
+      try { const d = await Account.api('items', { action: 'loot', won, kos }); item = d.item; soldFull = d.soldFull || 0; this.fromServer(d.items, d.gold); }
+      catch (_) { return; }
+    } else if (Math.random() < (won ? 1 : Math.min(0.9, 0.45 + 0.15 * kos))) {
+      item = ItemsCore.roll((won ? 0.6 : 0) + 0.2 * kos);
+      if (this.items.length >= ItemsCore.MAX_ITEMS) { soldFull = ItemsCore.sellValue(item); this.gold += soldFull; }
+      else this.items.push({ ...item, id: this.nextId++, e: false });
+      this.saveLocal(); this.refresh();
+    }
+    if (!item) return;
+    const T = ItemsCore.TIERS[item.t];
+    UI.toast(`🎁 ¡Botín! ${ItemsCore.emoji(item)} ${ItemsCore.name(item)}` + (soldFull ? ` (inventario lleno: +${soldFull} 🪙)` : ''), 'buff', T.color);
+    Sfx.play(item.t >= 2 ? 'win' : 'pickup3');
+  },
+
+  // ---------- Acciones ----------
+  async act(action, id) {
+    const it = this.items.find(x => x.id === id); if (!it) return;
+    let success = null;
+    if (this.remote) {
+      try {
+        const d = await Account.api('items', { action, id });
+        success = d.success ?? null; this.fromServer(d.items, d.gold);
+      } catch (e) { this.msg('⚠️ ' + e.message); return; }
+    } else {
+      if (action === 'equip') { for (const x of this.items) if (x.s === it.s) x.e = false; it.e = true; }
+      else if (action === 'unequip') it.e = false;
+      else if (action === 'sell') {
+        if (it.e) return this.msg('⚠️ Quitátelo antes de venderlo');
+        this.gold += ItemsCore.sellValue(it); this.items = this.items.filter(x => x !== it); this.sel = null;
+      } else if (action === 'upgrade') {
+        if (it.p >= ItemsCore.MAX_PLUS) return this.msg('Ya está al máximo (+15)');
+        const cost = ItemsCore.upgradeCost(it);
+        if (this.gold < cost) return this.msg('⚠️ No te alcanzan las monedas');
+        this.gold -= cost; success = ItemsCore.upgrade(it);
+      }
+      this.saveLocal(); this.refresh(); this.sendGear();
+    }
+    if (action === 'sell') { this.sel = null; Sfx.play('pickup2'); }
+    if (action === 'equip' || action === 'unequip') Sfx.play('hit', 0.6);
+    if (success === true) { Sfx.play('levelup'); this.msg('✨ ¡Mejora exitosa!', true); }
+    if (success === false) { Sfx.play('fall'); this.msg(it.p >= 6 ? '💔 Falló la mejora y bajó un nivel' : '💔 Falló la mejora'); }
+    this.render();
+  },
+
+  // ---------- Pantalla ----------
+  open() { $('inv').hidden = false; this.sel = null; this.render(); },
+  close() { $('inv').hidden = true; },
+  refresh() {
+    $('btnInv').textContent = `🎒 Inventario (${this.items.length}) · 🪙 ${this.gold}`;
+    if (!$('inv').hidden) this.render();
+  },
+  msg(t, good) { const m = $('invMsg'); m.textContent = t; m.className = good ? 'good' : ''; },
+  card(it, onClick) {
+    const b = document.createElement('button');
+    const g = ItemsCore.glow(it.p);
+    b.className = `it g${g}` + (it.id === this.sel ? ' sel' : '');
+    b.style.setProperty('--tc', ItemsCore.TIERS[it.t].color);
+    b.innerHTML = `<span class="ie">${ItemsCore.emoji(it)}</span>` + (it.p ? `<span class="ip">+${it.p}</span>` : '') + (it.e ? '<span class="iq">E</span>' : '');
+    b.onclick = onClick;
+    return b;
+  },
+  render() {
+    $('invGold').textContent = `🪙 ${this.gold}`;
+    // Equipado
+    const eq = $('invEq'); eq.textContent = '';
+    for (const s of ItemsCore.SLOT_IDS) {
+      const it = this.items.find(x => x.e && x.s === s);
+      const box = document.createElement('div'); box.className = 'eqslot';
+      const lab = document.createElement('small'); lab.textContent = ItemsCore.SLOTS[s].n;
+      box.append(it ? this.card(it, () => { this.sel = it.id; this.render(); }) : Object.assign(document.createElement('div'), { className: 'it empty', textContent: '—' }), lab);
+      eq.append(box);
+    }
+    // Todos los objetos
+    const grid = $('invGrid'); grid.textContent = '';
+    const list = [...this.items].sort((a, b) => b.t - a.t || b.p - a.p || a.s.localeCompare(b.s));
+    if (!list.length) grid.textContent = 'Todavía no tenés objetos. ¡Jugá rondas para conseguir botín!';
+    for (const it of list) grid.append(this.card(it, () => { this.sel = it.id; this.msg(''); this.render(); }));
+    // Detalle del seleccionado
+    const it = this.items.find(x => x.id === this.sel), det = $('invDetail');
+    det.hidden = !it; if (!it) return;
+    const T = ItemsCore.TIERS[it.t], maxed = it.p >= ItemsCore.MAX_PLUS;
+    det.innerHTML = '';
+    const h = document.createElement('div'); h.className = 'dname'; h.style.color = T.color;
+    h.textContent = `${ItemsCore.emoji(it)} ${ItemsCore.name(it)}`;
+    const st = document.createElement('div'); st.className = 'dstat';
+    st.textContent = `${ItemsCore.SLOTS[it.s].n} · ${ItemsCore.statText(it)}` + (it.p < ItemsCore.MAX_PLUS ? ` → +${it.p + 1}: ${ItemsCore.statText({ ...it, p: it.p + 1 })}` : '');
+    const row = document.createElement('div'); row.className = 'drow';
+    const btn = (txt, cls, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.disabled = !!dis; b.onclick = fn; row.append(b); };
+    btn(it.e ? 'Quitar' : 'Equipar', 'sec', () => this.act(it.e ? 'unequip' : 'equip', it.id));
+    btn(maxed ? 'Máximo +15' : `⬆️ Mejorar · 🪙${ItemsCore.upgradeCost(it)} · ${ItemsCore.CHANCE[it.p]}%`, '', () => this.act('upgrade', it.id), maxed);
+    btn(`Vender · 🪙${ItemsCore.sellValue(it)}`, 'sec', () => this.act('sell', it.id), it.e);
+    const warn = document.createElement('small'); warn.className = 'dwarn';
+    warn.textContent = !maxed && it.p >= 7 ? 'Si falla, baja un nivel.' : !maxed && it.p === 6 ? 'Desde acá la mejora puede fallar.' : '';
+    det.append(h, st, row, warn);
+  },
+  init() {
+    this.loadLocal();
+    $('btnInv').onclick = () => this.open();
+    $('pInv').onclick = () => { UI.pause(false); this.open(); };
+    $('invClose').onclick = () => this.close();
+    $('inv').onclick = e => { if (e.target.id === 'inv') this.close(); };
+  },
+};

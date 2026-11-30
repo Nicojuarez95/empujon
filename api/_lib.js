@@ -39,6 +39,20 @@ export async function ensureSchema() {
       )`;
       await sql`create unique index if not exists empujon_players_username on empujon_players (lower(username))`;
       await sql`create index if not exists empujon_players_xp on empujon_players (xp desc)`;
+      // Objetos e inventario
+      await sql`alter table empujon_players add column if not exists gold integer not null default 0`;
+      await sql`alter table empujon_players add column if not exists last_loot timestamptz`;
+      await sql`create table if not exists empujon_items (
+        id bigserial primary key,
+        player_id bigint not null references empujon_players(id) on delete cascade,
+        slot text not null,
+        base smallint not null,
+        tier smallint not null,
+        plus smallint not null default 0,
+        equipped boolean not null default false,
+        created_at timestamptz not null default now()
+      )`;
+      await sql`create index if not exists empujon_items_player on empujon_items (player_id)`;
     })();
   }
   try { await ready; } catch (e) { ready = null; throw e; }
@@ -80,7 +94,12 @@ export function cleanEq(eq) {
 }
 export const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.trunc(Number(v) || 0)));
 // Lo que se le muestra al jugador (nunca la contraseña)
-export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {} });
+export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {}, gold: r.gold || 0 });
+// Inventario del jugador, en el formato que usa el juego
+export async function loadItems(playerId) {
+  const rows = await sql`select id, slot, base, tier, plus, equipped from empujon_items where player_id = ${playerId} order by tier desc, plus desc, id`;
+  return rows.map(r => ({ id: Number(r.id), s: r.slot, b: r.base, t: r.tier, p: r.plus, e: r.equipped }));
+}
 
 // Envuelve cada ruta: métodos permitidos, JSON y manejo de errores
 export function route(methods, fn) {

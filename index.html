@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Empujón">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <div id="menu">
@@ -37,6 +37,7 @@
   </div>
   <div id="lvbox"><b id="lvText">⭐ Nivel 1</b><div class="bar"><i id="lvBar"></i></div><small id="lvNext"></small>
     <button id="btnRank" class="link">🏆 Ver ranking</button><div id="rankPanel" hidden></div></div>
+  <button id="btnInv" class="sec invbtn">🎒 Inventario</button>
   <input id="name" maxlength="12" placeholder="Tu nombre">
   <div class="label">Elegí tu clase (todas tienen 💨 Embestir + 💥 Sísmico + una habilidad propia)</div>
   <div id="classes"></div>
@@ -80,10 +81,23 @@
     <button id="installClose">Entendido</button>
   </div>
 </div>
+<div id="inv" hidden>
+  <div class="inv-card">
+    <div class="inv-head"><h2>🎒 Inventario</h2><b id="invGold">🪙 0</b><button id="invClose" class="link">Cerrar</button></div>
+    <div class="inv-eq" id="invEq"></div>
+    <div id="invDetail" hidden></div>
+    <p id="invMsg"></p>
+    <div class="inv-grid" id="invGrid"></div>
+    <p class="inote">🎁 Ganás objetos al terminar cada ronda (seguro si ganás, y más chances con cada KO).
+      🪙 Las monedas salen de la experiencia. ⬆️ Mejoralos hasta +15: hasta +6 siempre sale bien; desde +7 brillan
+      más pero si la mejora falla bajan un nivel.</p>
+  </div>
+</div>
 <div id="pause" hidden>
   <div class="ibox-card pause-card">
     <h2>⏸️ Menú</h2>
     <button id="pResume">▶️ Volver a la partida</button>
+    <button id="pInv" class="sec">🎒 Inventario</button>
     <button id="pMusic" class="sec">🎵 Música: sí</button>
     <button id="pSfx" class="sec">🔊 Sonidos: sí</button>
     <button id="pExit" class="sec">🏠 Salir al menú principal</button>
@@ -100,18 +114,20 @@
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/config.js?v=9"></script>
-<script src="js/state.js?v=9"></script>
-<script src="js/profile.js?v=9"></script>
-<script src="js/net.js?v=9"></script>
-<script src="js/sim.js?v=9"></script>
-<script src="js/voice.js?v=9"></script>
-<script src="js/render3d.js?v=9"></script>
-<script src="js/music.js?v=9"></script>
-<script src="js/sfx.js?v=9"></script>
-<script src="js/account.js?v=9"></script>
-<script src="js/ui.js?v=9"></script>
-<script src="js/install.js?v=9"></script>
-<script src="js/main.js?v=9"></script>
+<script src="js/config.js?v=10"></script>
+<script src="js/items.js?v=10"></script>
+<script src="js/state.js?v=10"></script>
+<script src="js/profile.js?v=10"></script>
+<script src="js/net.js?v=10"></script>
+<script src="js/sim.js?v=10"></script>
+<script src="js/voice.js?v=10"></script>
+<script src="js/render3d.js?v=10"></script>
+<script src="js/music.js?v=10"></script>
+<script src="js/sfx.js?v=10"></script>
+<script src="js/inventory.js?v=10"></script>
+<script src="js/account.js?v=10"></script>
+<script src="js/ui.js?v=10"></script>
+<script src="js/install.js?v=10"></script>
+<script src="js/main.js?v=10"></script>
 </body>
 </html>

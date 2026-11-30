@@ -47,6 +47,6 @@ const Profile = {
   },
   joinInfo() {
     const eq = {}; for (const slot in ITEMS) eq[slot] = this.item(slot).id;
-    return { n: this.data.name || 'Jugador', c: this.data.cls, lv: this.level, eq };
+    return { n: this.data.name || 'Jugador', c: this.data.cls, lv: this.level, eq, gear: Inventory.gear() };
   },
 };

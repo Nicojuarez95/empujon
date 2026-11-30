@@ -19,12 +19,19 @@ const Sim = {
       const it = ITEMS[slot].find(i => i.id === (info.eq || {})[slot]);
       eq[slot] = it && it.lv <= lv ? it : ITEMS[slot][0];
     }
+    const gear = this.cleanGear(info.gear);
     this.players[id] = {
       id, name: String(info.n || 'Jugador').slice(0, 12), color, cls: (info.c >>> 0) % CLASSES.length, lv, eq,
+      gear, gs: ItemsCore.gearStats(gear),
       x: 0, y: 0, vx: 0, vy: 0, fx: 0, fy: 1, alive: this.game.state === 'lobby', fall: 0, score: 0,
       cd: 0, kcd: 0, qcd: 0, fcd: 0, fly: 0, buff: [0, 0, 0, 0], input: {}, last: {},
       emo: -1, emoT: 0, voice: 0, hitBy: null, hitT: -99, aliveT: 0,
     };
+  },
+  cleanGear(g) {
+    const out = {};
+    for (const s of ItemsCore.SLOT_IDS) { const it = ItemsCore.clean(g && g[s], s); if (it) out[s] = it; }
+    return out;
   },
   removePlayer(id) { delete this.conns[id]; delete this.players[id]; },
   setInput(id, k) { const p = this.players[id]; if (p) p.input = k || {}; },
@@ -33,13 +40,14 @@ const Sim = {
     if (d.t === 'e') { p.emo = (d.e >>> 0) % EMOTES.length; p.emoT = 2.5; }
     else if (d.t === 'v') p.voice = d.v ? 1 : 0;
     else if (d.t === 'lv') p.lv = Math.max(p.lv, Math.min(MAX_LEVEL, d.lv | 0));
+    else if (d.t === 'gear') { p.gear = this.cleanGear(d.gear); p.gs = ItemsCore.gearStats(p.gear); }
   },
 
-  // Estadísticas finales = clase × equipo × potenciadores
-  mass(p)  { return CLASSES[p.cls].mass * (p.eq.charm.mass || 1) * (p.buff[3] > 0 ? 3 : 1); },
-  accel(p) { return CLASSES[p.cls].acc * (p.eq.charm.speed || 1) * (p.buff[0] > 0 ? 1.45 : 1) * (p.fly > 0 ? (p.eq.back.flySpeed || 1.15) : 1); },
-  knock(p) { return (p.eq.charm.knock || 1) * (p.buff[1] > 0 ? 1.6 : 1); },
-  cdr(p)   { return p.eq.charm.cdr || 1; },
+  // Estadísticas finales = clase × objetos equipados × potenciadores
+  mass(p)  { return CLASSES[p.cls].mass * p.gs.mass * (p.buff[3] > 0 ? 3 : 1); },
+  accel(p) { return CLASSES[p.cls].acc * p.gs.speed * (p.buff[0] > 0 ? 1.45 : 1) * (p.fly > 0 ? (p.eq.back.flySpeed || 1.15) : 1); },
+  knock(p) { return p.gs.knock * (p.buff[1] > 0 ? 1.6 : 1); },
+  cdr(p)   { return p.gs.cdr; },
 
   placePlayers() {
     const ps = Object.values(this.players);
@@ -241,7 +249,8 @@ const Sim = {
   broadcast(ps) {
     const g = this.game, pct = (v, max) => max > 0 ? Math.round(v / max * 100) : 0;
     const meta = { st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
-                   p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, p.eq.back.id, p.eq.hat.id]) };
+                   p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, p.eq.back.id, p.eq.hat.id,
+                                   ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].t, p.gear[s].p] : [-1, 0])]) };
     const metaStr = JSON.stringify(meta);
     const q = {
       r: Math.round(g.r),

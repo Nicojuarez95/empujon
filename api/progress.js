@@ -9,6 +9,7 @@ export default route(['POST'], async req => {
   const rows = await sql`
     update empujon_players set
       xp = xp + ${clampInt(b.xp, 0, 1500)},
+      gold = gold + ${Math.floor(clampInt(b.xp, 0, 1500) / 2)},
       wins = wins + ${clampInt(b.wins, 0, 5)},
       kos = kos + ${clampInt(b.kos, 0, 30)},
       games = games + ${clampInt(b.games, 0, 5)},

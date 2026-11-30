@@ -113,7 +113,7 @@ const Net = {
       st: meta.st, m: meta.m, f: meta.f || [], r: q.r, s: q.s || [], u: q.u || [],
       p: meta.p.map((m, k) => {
         const z = q.p[k] || [];
-        return { i: m[0], n: m[1], c: m[2], s: m[3], cl: m[4], e: m[5], v: m[6], lv: m[7], back: m[8], hat: m[9],
+        return { i: m[0], n: m[1], c: m[2], s: m[3], cl: m[4], e: m[5], v: m[6], lv: m[7], back: m[8], hat: m[9], gear: m[10] || [],
                  x: z[0] || 0, y: z[1] || 0, a: z[2], f: (z[3] || 0) / 100, d: (z[4] || 0) / 100, k: (z[5] || 0) / 100,
                  qk: (z[6] || 0) / 100, ang: (z[7] || 0) / 100, fly: z[8], bm: z[9] || 0, fk: (z[10] || 0) / 100,
                  bt: [z[11] || 0, z[12] || 0, z[13] || 0] }; // segundos que le quedan a ⚡ 💪 🛡️

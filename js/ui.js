@@ -114,6 +114,7 @@ const UI = {
   xpBuf: 0, xpTimer: null,
   gainXp(n, why) {
     Account.record(n, why);
+    Inventory.onXp(n, why);
     const up = Profile.addXp(n);
     if (why === 'ko') { this.toast(`💥 ¡KO! +${n} XP`, 'big'); Sfx.play('ko'); }
     else if (why === 'win') { this.toast(`🏆 ¡Ganaste! +${n} XP`, 'big'); Sfx.play('win'); }

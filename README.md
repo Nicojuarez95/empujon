@@ -50,16 +50,21 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
 | `js/music.js` | Música original de fantasía generada en el navegador (tranquila en el menú, épica en la pelea) |
 | `js/install.js`, `sw.js`, `manifest.webmanifest`, `icons/` | Instalar como app en Android/iPhone (PWA) |
 | `js/sfx.js` | Efectos de sonido generados en el navegador (habilidades, potenciadores, KOs, etc.) |
+| `js/items.js` | **Reglas de los objetos** (tiers, mejoras +0 a +15, botín, estadísticas). Lo usan el juego y el servidor |
+| `js/inventory.js` | Inventario, monedas, botín de cada ronda y pantalla para equipar/mejorar/vender |
 | `js/account.js` | Cuentas: crear, entrar, guardar progreso en la nube, ranking |
 | `js/main.js` | Arranque |
 | `api/_lib.js` | Base de datos, sesiones y utilidades de la API |
 | `api/register.js`, `api/login.js` | Crear cuenta y entrar |
 | `api/me.js`, `api/progress.js` | Leer y guardar el progreso |
 | `api/ranking.js` | Top 20 por experiencia |
+| `api/items.js` | Botín, equipar, mejorar y vender (con cuenta, el servidor tira los dados) |
 
 ## Cómo agregar cosas
 
-- **Un objeto nuevo:** sumalo a `ITEMS` en `config.js` (con `lv` = nivel de desbloqueo).
+- **Un objeto con estadísticas (arma, armadura, botas, anillo):** sumá una base en `SLOTS` de `js/items.js`.
+  Tiers, probabilidades de botín y de mejora también están ahí.
+- **Un cosmético (alas, sombrero):** sumalo a `ITEMS` en `config.js` (con `lv` = nivel de desbloqueo).
   Si cambia estadísticas, usá los campos que ya existen (`speed`, `mass`, `cdr`, `knock`, `fly`)
   o agregá uno nuevo y leelo en las funciones `mass/accel/knock/cdr` de `sim.js`.
   Si se tiene que ver en el personaje, dibujalo en `render3d.js` (`addHat` / `addWings`).
