@@ -31,34 +31,46 @@ const Music = {
   init() {
     try { this.on = localStorage.getItem('emp-music') !== '0'; } catch (_) {}
     // Los navegadores solo dejan sonar audio después de que tocás algo
-    addEventListener('pointerdown', () => { if (this.on) this.start(); });
-    addEventListener('keydown', () => { if (this.on) this.start(); });
+    addEventListener('pointerdown', () => this.start());
+    addEventListener('keydown', () => this.start());
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
-      if (document.hidden) this.ctx.suspend(); else if (this.on) this.ctx.resume();
+      if (document.hidden) this.ctx.suspend(); else this.ctx.resume();
     });
   },
+  // Prepara el audio (lo usan también los efectos de sonido) y arranca la música si está prendida
   start() {
-    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    this.build(new AC());
-    this.nextTime = this.ctx.currentTime + 0.15; this.bar = 0;
-    this.timer = setInterval(() => this.schedule(), 100);
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      this.build(new AC());
+    }
+    if (this.ctx.state !== 'running') this.ctx.resume();
+    if (this.on && !this.timer) {
+      this.mbus.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.mbus.gain.setValueAtTime(1, this.ctx.currentTime);
+      this.nextTime = this.ctx.currentTime + 0.15;
+      this.timer = setInterval(() => this.schedule(), 100);
+    }
+  },
+  stopMusic() {
+    clearInterval(this.timer); this.timer = null;
+    if (this.ctx) this.mbus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3);
   },
   // Arma la cadena de sonido: todo pasa por una reverb tipo "salón de castillo"
   build(ctx) {
     this.ctx = ctx;
     this.master = ctx.createGain(); this.master.gain.value = 0.42; this.master.connect(ctx.destination);
+    this.mbus = ctx.createGain(); this.mbus.connect(this.master);           // solo la música
     const verb = ctx.createConvolver(); verb.buffer = this.impulse(3);
-    const wet = ctx.createGain(); wet.gain.value = 0.5; verb.connect(wet); wet.connect(this.master);
-    this.bus = ctx.createGain(); this.bus.connect(this.master); this.bus.connect(verb);
-    this.drums = ctx.createGain(); this.drums.gain.value = 0.9; this.drums.connect(this.master);
+    const wet = ctx.createGain(); wet.gain.value = 0.5; verb.connect(wet); wet.connect(this.mbus);
+    this.bus = ctx.createGain(); this.bus.connect(this.mbus); this.bus.connect(verb);
+    this.drums = ctx.createGain(); this.drums.gain.value = 0.9; this.drums.connect(this.mbus);
     const dv = ctx.createGain(); dv.gain.value = 0.25; this.drums.connect(dv); dv.connect(verb);
   },
   toggle() {
     this.on = !this.on;
     try { localStorage.setItem('emp-music', this.on ? '1' : '0'); } catch (_) {}
-    if (this.on) this.start(); else if (this.ctx) this.ctx.suspend();
+    if (this.on) this.start(); else this.stopMusic();
     return this.on;
   },
   setMode(m) { this.mode = m; },

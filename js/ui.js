@@ -38,7 +38,20 @@ const UI = {
     $('accPass').addEventListener('keydown', e => { if (e.key === 'Enter') this.doAuth('login'); });
     $('btnLogout').onclick = () => Account.logout();
     $('btnRank').onclick = () => this.showRanking();
-    $('btnMusic').onclick = $('btnMusicMenu').onclick = e => { e.stopPropagation(); Music.toggle(); this.musicButtons(); e.target.blur(); };
+    $('btnMusicMenu').onclick = $('pMusic').onclick = e => { Music.toggle(); this.musicButtons(); e.target.blur(); };
+    $('pSfx').onclick = e => { Sfx.toggle(); this.musicButtons(); Sfx.play('pickup2'); e.target.blur(); };
+    // Menú de pausa
+    $('btnPause').onclick = () => this.pause(true);
+    $('pResume').onclick = () => this.pause(false);
+    $('pause').onclick = e => { if (e.target.id === 'pause') this.pause(false); };
+    $('pExit').onclick = () => this.exitToMenu();
+    addEventListener('keydown', e => { if (e.code === 'Escape' && document.body.classList.contains('playing')) this.pause($('pause').hidden); });
+    // Volver a la sala de la que saliste
+    let last = null; try { last = sessionStorage.getItem('emp-lastroom'); } catch (_) {}
+    if (last && !sala) {
+      $('btnRejoin').hidden = false; $('btnRejoin').textContent = `↩️ Volver a la sala ${last}`;
+      $('btnRejoin').onclick = () => { $('code').value = last; this.tryJoin(); };
+    }
 
     this.initKeyboard();
     this.initTouch();
@@ -102,8 +115,8 @@ const UI = {
   gainXp(n, why) {
     Account.record(n, why);
     const up = Profile.addXp(n);
-    if (why === 'ko') this.toast(`💥 ¡KO! +${n} XP`, 'big');
-    else if (why === 'win') this.toast(`🏆 ¡Ganaste! +${n} XP`, 'big');
+    if (why === 'ko') { this.toast(`💥 ¡KO! +${n} XP`, 'big'); Sfx.play('ko'); }
+    else if (why === 'win') { this.toast(`🏆 ¡Ganaste! +${n} XP`, 'big'); Sfx.play('win'); }
     else {
       this.xpBuf += n;
       if (!this.xpTimer) this.xpTimer = setTimeout(() => { this.toast(`+${this.xpBuf} XP`); this.xpBuf = 0; this.xpTimer = null; }, 1200);
@@ -112,6 +125,7 @@ const UI = {
       const un = Profile.unlockedAt(up).map(i => i.e + ' ' + i.n).join(', ');
       this.toast(`⭐ ¡Subiste a nivel ${up}!` + (un ? ` Desbloqueaste: ${un} (equipalo en el menú)` : ''), 'level');
       Net.sendCtl({ t: 'lv', lv: up });
+      setTimeout(() => Sfx.play('levelup'), 400);
     }
     this.refreshMenu();
   },
@@ -127,8 +141,22 @@ const UI = {
     } catch (e) { $('acctMsg').textContent = '⚠️ ' + e.message; }
   },
   musicButtons() {
-    $('btnMusic').textContent = Music.on ? '🎵' : '🔇';
-    $('btnMusicMenu').textContent = Music.on ? '🎵 Música: sí' : '🔇 Música: no';
+    $('btnMusicMenu').textContent = (Music.on ? '🎵 Música: sí' : '🔇 Música: no') + ' · ' + (Sfx.on ? '🔊 Sonidos: sí' : '🔈 Sonidos: no');
+    $('pMusic').textContent = Music.on ? '🎵 Música: sí' : '🔇 Música: no';
+    $('pSfx').textContent = Sfx.on ? '🔊 Sonidos: sí' : '🔈 Sonidos: no';
+  },
+  pause(show) {
+    $('pause').hidden = !show;
+    $('pExit').dataset.sure = ''; $('pExit').textContent = '🏠 Salir al menú principal';
+    $('pWarn').textContent = S.isHost ? 'Sos el anfitrión: si salís, la partida se termina para todos.' : 'La partida sigue mientras estás en este menú.';
+  },
+  exitToMenu() {
+    if (S.isHost && Sim.count() > 1 && !$('pExit').dataset.sure) {
+      $('pExit').dataset.sure = '1'; $('pExit').textContent = '⚠️ Sí, salir y cerrar la sala'; return;
+    }
+    try { if (S.isHost) sessionStorage.removeItem('emp-lastroom'); else sessionStorage.setItem('emp-lastroom', S.roomCode); } catch (_) {}
+    Account.flush();
+    setTimeout(() => { location.href = location.pathname; }, 150);
   },
   cloudStatus(t) { $('cloudState').textContent = t; },
   async showRanking() {
@@ -187,6 +215,11 @@ const UI = {
     const { me, follow } = Render.frame(now);
     const v = S.view;
     Music.setMode(v.st === 'play' || v.st === 'countdown' ? 'battle' : 'menu');
+    if (v.m !== this.lastMsg) {           // pitidos de la cuenta regresiva
+      if (v.st === 'countdown' && /^[123]$/.test(v.m)) Sfx.play('beep');
+      else if (v.st === 'play' && this.lastSt === 'countdown') Sfx.play('go');
+      this.lastMsg = v.m; this.lastSt = v.st;
+    }
     $('msg').textContent = v.m || (v.st === 'play' && me && !me.a && follow ? '💀 Te caíste · mirando a ' + follow.n : '');
     if (me) {
       setCd($('dashBtn'), me.d, 'rgba(255,122,61,.92)');

@@ -145,7 +145,16 @@ const Render = {
     const add = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false })); this.scene.add(m); return m; };
     const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
     let parts, dur = 0.35, upd;
-    if (ty === 0) {
+    if (ty === 7) return;         // disparo: solo sonido (el proyectil ya se ve)
+    if (ty === 8) {               // salpicadura de lava
+      const m = flat(add(new THREE.RingGeometry(0.7, 1, 40))); m.material.color.set('#ff7a00'); m.position.set(x, 2, y);
+      const b = add(new THREE.SphereGeometry(1, 12, 8)); b.material.color.set('#ffd24d'); b.position.set(x, 10, y);
+      parts = [m, b]; dur = 0.6;
+      upd = u => { m.scale.setScalar(10 + 60 * u); m.material.opacity = 1 - u; b.scale.setScalar(18 * (1 - u) + 2); b.position.y = 10 + 50 * Math.sin(u * Math.PI); b.material.opacity = 1 - u; };
+    } else if (ty === 9) {        // aletazo al empezar a volar
+      const m = flat(add(new THREE.RingGeometry(0.8, 1, 32))); m.material.color.set('#e8f4ff'); m.position.set(x, 3, y);
+      parts = [m]; dur = 0.4; upd = u => { m.scale.setScalar(15 + 50 * u); m.material.opacity = 0.8 * (1 - u); };
+    } else if (ty === 0) {
       const m = flat(add(new THREE.RingGeometry(0.82, 1, 48))); m.material.color.set('#ffe8a3'); m.position.set(x, 3, y);
       parts = [m]; dur = 0.45; upd = u => { m.scale.setScalar(20 + CONFIG.QUAKE.radius * 0.9 * u); m.material.opacity = 1 - u; };
     } else if (ty === 1) {
@@ -270,7 +279,7 @@ const Render = {
     for (let k = view.u.length; k < this.pickPool.length; k++) this.pickPool[k].visible = false;
 
     // Efectos
-    while (S.newFx.length) { const f = S.newFx.shift(); this.spawnFx(f[0], f[1], f[2], f[3]); }
+    while (S.newFx.length) { const f = S.newFx.shift(); Sfx.fromFx(f, me); this.spawnFx(f[0], f[1], f[2], f[3]); }
     for (let k = this.effects.length - 1; k >= 0; k--) {
       const ef = this.effects[k], u = (now - ef.t) / 1000 / ef.dur;
       if (u >= 1) {

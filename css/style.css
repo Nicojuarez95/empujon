@@ -39,8 +39,9 @@ button:disabled { cursor:default; filter:none; opacity:.5; }
 /* ---------- Instalar ---------- */
 button.install { background:linear-gradient(90deg,#ffb02e,#ff7a3d); font-size:17px; margin:4px 0 10px; }
 button.install[hidden] { display:none; }
-#installHelp { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
-#installHelp[hidden] { display:none; }
+#installHelp, #pause { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
+#installHelp[hidden], #pause[hidden] { display:none; }
+.pause-card button { margin:5px 0; }
 .ibox-card { background:var(--panel); border-radius:16px; padding:20px; width:min(380px,100%); text-align:left; }
 .ibox-card h2 { margin:0 0 10px; color:var(--accent); font-size:22px; }
 .ibox-card ol { padding-left:20px; margin:0; display:flex; flex-direction:column; gap:10px; line-height:1.35; }

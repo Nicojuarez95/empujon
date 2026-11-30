@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Empujón">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <div id="menu">
@@ -42,6 +42,7 @@
   <div id="classes"></div>
   <div class="label">Equipo (se desbloquea subiendo de nivel)</div>
   <div id="equip"></div>
+  <button id="btnRejoin" class="install" hidden></button>
   <button id="btnHost" style="margin-top:10px">Crear sala</button>
   <div class="row">
     <input id="code" maxlength="4" placeholder="CÓDIGO">
@@ -60,7 +61,7 @@
       <button id="btnCopy">Invitar</button>
       <button id="btnEmo" class="off">😀</button>
       <button id="btnVoice" class="off">🎤 Voz</button>
-      <button id="btnMusic" class="off">🎵</button>
+      <button id="btnPause" class="off">☰</button>
       <button id="btnStart" hidden>Empezar</button>
     </span>
     <div id="emoBar" hidden></div>
@@ -79,6 +80,16 @@
     <button id="installClose">Entendido</button>
   </div>
 </div>
+<div id="pause" hidden>
+  <div class="ibox-card pause-card">
+    <h2>⏸️ Menú</h2>
+    <button id="pResume">▶️ Volver a la partida</button>
+    <button id="pMusic" class="sec">🎵 Música: sí</button>
+    <button id="pSfx" class="sec">🔊 Sonidos: sí</button>
+    <button id="pExit" class="sec">🏠 Salir al menú principal</button>
+    <p class="inote" id="pWarn"></p>
+  </div>
+</div>
 <div id="touch">
   <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div><div id="stickHint">Arrastrá para moverte</div></div>
   <div id="flyBtn" class="tbtn"><span class="ico">🪽</span>Volar</div>
@@ -89,17 +100,18 @@
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/config.js?v=8"></script>
-<script src="js/state.js?v=8"></script>
-<script src="js/profile.js?v=8"></script>
-<script src="js/net.js?v=8"></script>
-<script src="js/sim.js?v=8"></script>
-<script src="js/voice.js?v=8"></script>
-<script src="js/render3d.js?v=8"></script>
-<script src="js/music.js?v=8"></script>
-<script src="js/account.js?v=8"></script>
-<script src="js/ui.js?v=8"></script>
-<script src="js/install.js?v=8"></script>
-<script src="js/main.js?v=8"></script>
+<script src="js/config.js?v=9"></script>
+<script src="js/state.js?v=9"></script>
+<script src="js/profile.js?v=9"></script>
+<script src="js/net.js?v=9"></script>
+<script src="js/sim.js?v=9"></script>
+<script src="js/voice.js?v=9"></script>
+<script src="js/render3d.js?v=9"></script>
+<script src="js/music.js?v=9"></script>
+<script src="js/sfx.js?v=9"></script>
+<script src="js/account.js?v=9"></script>
+<script src="js/ui.js?v=9"></script>
+<script src="js/install.js?v=9"></script>
+<script src="js/main.js?v=9"></script>
 </body>
 </html>

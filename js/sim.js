@@ -70,13 +70,15 @@ const Sim = {
   award(id, n, why) { if (this.players[id]) Net.sendTo(id, { t: 'xp', n, why }); },
   hit(q, byId) { q.hitBy = byId; q.hitT = this.game.t; },
   feed(txt) { this.game.feed.push({ txt, t: 4 }); if (this.game.feed.length > 4) this.game.feed.shift(); },
-  // Efectos visuales: 0 sísmico, 1 sombra, 2 impacto, 4 potenciador (extra = cuál), 5 embestida (extra = dirección)
+  // Efectos (imagen y sonido): 0 sísmico, 1 sombra, 2 impacto, 4 potenciador (extra = cuál), 5 embestida (extra = dirección),
+  // 7 disparo (extra = proyectil), 8 cayó a la lava, 9 empezó a volar
   addFx(ty, x, y, extra = 0) { const f = [ty, Math.round(x), Math.round(y), extra]; this.pendingFx.push(f); S.newFx.push(f); },
 
   shoot(p, ty) {
     const D = SHOTS[ty];
     this.shots.push({ x: p.x + p.fx * 26, y: p.y + p.fy * 26, vx: p.fx * D.speed, vy: p.fy * D.speed,
                       o: p.id, ty, life: D.life, k: this.knock(p) });
+    this.addFx(7, p.x, p.y, ty);
   },
   quake(p, ps) {               // 💥 Sísmico: lo tienen todas las clases
     const Q = CONFIG.QUAKE; p.qcd = Q.cd * this.cdr(p);
@@ -157,7 +159,7 @@ const Sim = {
         if ((i.sk || 0) !== (p.last.sk || 0) && p.kcd <= 0) this.skill(p);
         if ((i.sq || 0) !== (p.last.sq || 0) && p.qcd <= 0) this.quake(p, ps);
         if ((i.fl || 0) !== (p.last.fl || 0) && p.fcd <= 0 && p.eq.back.fly && p.fly <= 0) {
-          p.fly = p.eq.back.fly; p.fcd = CONFIG.FLY_CD * cdr;
+          p.fly = p.eq.back.fly; p.fcd = CONFIG.FLY_CD * cdr; this.addFx(9, p.x, p.y);
         }
       }
       p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0 };
@@ -215,7 +217,7 @@ const Sim = {
     for (const p of ps) {
       if (!p.alive || p.fly > 0 || Math.hypot(p.x, p.y) <= g.r) continue;
       if (g.state !== 'play') { p.x = 0; p.y = 0; p.vx = p.vy = 0; continue; } // en la sala de espera reaparecés
-      p.alive = false; p.fall = 1;
+      p.alive = false; p.fall = 1; this.addFx(8, p.x, p.y);
       const killer = p.hitBy && p.hitBy !== p.id && g.t - p.hitT < CONFIG.KO_WINDOW ? this.players[p.hitBy] : null;
       if (killer) { this.award(killer.id, XP.ko, 'ko'); this.feed(`💥 ${killer.name} tiró a ${p.name}`); }
       else this.feed(`🤡 ${p.name} se cayó solo`);
