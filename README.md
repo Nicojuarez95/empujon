@@ -47,6 +47,7 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
 | `js/voice.js` | Chat de voz |
 | `js/render3d.js` | Mundo 3D: plataforma, personajes, alas, efectos |
 | `js/ui.js` | Menú, botones, controles táctiles y teclado, avisos |
+| `js/music.js` | Música original de fantasía generada en el navegador (tranquila en el menú, épica en la pelea) |
 | `js/account.js` | Cuentas: crear, entrar, guardar progreso en la nube, ranking |
 | `js/main.js` | Arranque |
 | `api/_lib.js` | Base de datos, sesiones y utilidades de la API |

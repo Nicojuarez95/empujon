@@ -38,6 +38,7 @@ const UI = {
     $('accPass').addEventListener('keydown', e => { if (e.key === 'Enter') this.doAuth('login'); });
     $('btnLogout').onclick = () => Account.logout();
     $('btnRank').onclick = () => this.showRanking();
+    $('btnMusic').onclick = $('btnMusicMenu').onclick = e => { e.stopPropagation(); Music.toggle(); this.musicButtons(); e.target.blur(); };
 
     this.initKeyboard();
     this.initTouch();
@@ -125,6 +126,10 @@ const UI = {
       this.status(kind === 'register' ? '¡Cuenta creada! Tu progreso ahora se guarda en la nube.' : `¡Hola de nuevo, ${Profile.data.name}!`);
     } catch (e) { $('acctMsg').textContent = '⚠️ ' + e.message; }
   },
+  musicButtons() {
+    $('btnMusic').textContent = Music.on ? '🎵' : '🔇';
+    $('btnMusicMenu').textContent = Music.on ? '🎵 Música: sí' : '🔇 Música: no';
+  },
   cloudStatus(t) { $('cloudState').textContent = t; },
   async showRanking() {
     const panel = $('rankPanel');
@@ -181,6 +186,7 @@ const UI = {
     const now = performance.now();
     const { me, follow } = Render.frame(now);
     const v = S.view;
+    Music.setMode(v.st === 'play' || v.st === 'countdown' ? 'battle' : 'menu');
     $('msg').textContent = v.m || (v.st === 'play' && me && !me.a && follow ? '💀 Te caíste · mirando a ' + follow.n : '');
     if (me) {
       setCd($('dashBtn'), me.d, 'rgba(255,122,61,.92)');
