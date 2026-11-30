@@ -1,0 +1,11 @@
+{
+  "name": "empujon",
+  "private": true,
+  "type": "module",
+  "description": "Juego multijugador 3D en el navegador. Las funciones de /api guardan cuentas y niveles en Neon.",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.18"
+  }
+}

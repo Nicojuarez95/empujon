@@ -35,6 +35,21 @@ button:disabled { cursor:default; filter:none; opacity:.5; }
 .eq.sel { border-color:var(--accent); background:#2a1a12; }
 .eqdesc { display:block; color:#ffb08a; font-size:12px; margin-top:3px; min-height:1em; }
 
+/* ---------- Cuenta y ranking ---------- */
+#acct { background:#0f0a14; border:1px solid #3b2d48; border-radius:12px; padding:10px 12px; text-align:left; margin-bottom:10px; }
+.acctTitle { font-size:13px; color:var(--muted); margin-bottom:2px; }
+#acct .row input { text-transform:none; margin:4px 0; }
+#acct .row button { margin:4px 0; }
+#acctMsg { color:#ffd43b; font-size:12px; min-height:1em; display:block; }
+#acctIn { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#acctIn[hidden], #acctOut[hidden] { display:none; }
+button.sec { background:#3b2d48; color:var(--text); }
+button.link { background:none; color:#ffb08a; width:auto; padding:4px 0; margin:2px 0 0; font-size:13px; text-decoration:underline; }
+#rankPanel { margin-top:6px; display:flex; flex-direction:column; gap:3px; font-size:13px; }
+#rankPanel[hidden] { display:none; }
+.rk { background:#22182a; padding:5px 8px; border-radius:8px; }
+.rk.me { outline:2px solid var(--accent); }
+
 /* ---------- Partida ---------- */
 #game { width:min(1000px,100%); }
 #hud { display:flex; gap:6px; align-items:center; justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; position:relative; z-index:10; }

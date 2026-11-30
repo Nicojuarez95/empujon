@@ -1,0 +1,98 @@
+// =====================================================================
+//  Utilidades compartidas de la API (funciones de Vercel).
+//  Los archivos que empiezan con "_" no son rutas públicas.
+// =====================================================================
+import { neon } from '@neondatabase/serverless';
+import { SignJWT, jwtVerify } from 'jose';
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+// ---------- Base de datos (Neon) ----------
+let _sql = null, ready = null;
+export function setSqlForTests(fn) { _sql = fn; ready = null; }
+export function sql(strings, ...values) {
+  if (!_sql) {
+    const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+    if (!url) throw new HttpError(503, 'La base de datos todavía no está configurada');
+    _sql = neon(url);
+  }
+  return _sql(strings, ...values);
+}
+// Crea la tabla la primera vez que se usa (no hace falta correr migraciones a mano)
+export async function ensureSchema() {
+  if (!ready) {
+    ready = (async () => {
+      await sql`create table if not exists empujon_players (
+        id bigserial primary key,
+        username text not null,
+        pass_hash text not null,
+        xp integer not null default 0,
+        wins integer not null default 0,
+        kos integer not null default 0,
+        games integer not null default 0,
+        cls smallint not null default 0,
+        eq jsonb not null default '{}'::jsonb,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`;
+      await sql`create unique index if not exists empujon_players_username on empujon_players (lower(username))`;
+      await sql`create index if not exists empujon_players_xp on empujon_players (xp desc)`;
+    })();
+  }
+  try { await ready; } catch (e) { ready = null; throw e; }
+}
+
+// ---------- Sesiones (token firmado, dura 1 año) ----------
+const key = () => {
+  const s = process.env.AUTH_SECRET;
+  if (!s) throw new HttpError(503, 'Falta configurar AUTH_SECRET');
+  return new TextEncoder().encode(s);
+};
+export async function makeToken(id) {
+  return new SignJWT({ sub: String(id) }).setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt().setExpirationTime('365d').sign(key());
+}
+export async function userIdFrom(req) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!token) throw new HttpError(401, 'Iniciá sesión');
+  try {
+    const { payload } = await jwtVerify(token, key());
+    return Number(payload.sub);
+  } catch {
+    throw new HttpError(401, 'La sesión venció, volvé a entrar');
+  }
+}
+
+// ---------- Ayudas ----------
+export function readBody(req) {
+  if (!req.body) return {};
+  if (typeof req.body === 'string') { try { return JSON.parse(req.body); } catch { return {}; } }
+  return req.body;
+}
+const SLOTS = ['back', 'charm', 'hat'];
+export function cleanEq(eq) {
+  const out = {};
+  for (const s of SLOTS) if (eq && typeof eq[s] === 'string' && eq[s].length <= 20) out[s] = eq[s];
+  return out;
+}
+export const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.trunc(Number(v) || 0)));
+// Lo que se le muestra al jugador (nunca la contraseña)
+export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {} });
+
+// Envuelve cada ruta: métodos permitidos, JSON y manejo de errores
+export function route(methods, fn) {
+  return async (req, res) => {
+    try {
+      if (!methods.includes(req.method)) throw new HttpError(405, 'Método no permitido');
+      const out = await fn(req, res);
+      res.status(200).json(out);
+    } catch (e) {
+      const status = e.status || 500;
+      if (status === 500) console.error(e);
+      res.status(status).json({ error: status === 500 ? 'Error del servidor' : e.message });
+    }
+  };
+}

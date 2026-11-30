@@ -5,13 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#120a14">
 <title>Empujón</title>
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div id="menu">
   <h1>EMPUJÓN</h1>
   <p>Tirá a tus amigos a la lava. ¡El último en pie gana!</p>
-  <div id="lvbox"><b id="lvText">⭐ Nivel 1</b><div class="bar"><i id="lvBar"></i></div><small id="lvNext"></small></div>
+  <div id="acct">
+    <div id="acctOut">
+      <div class="acctTitle">☁️ Creá una cuenta para guardar tu nivel en la nube y salir en el ranking</div>
+      <div class="row">
+        <input id="accUser" maxlength="12" placeholder="Usuario" autocomplete="username" autocapitalize="off">
+        <input id="accPass" type="password" maxlength="72" placeholder="Contraseña" autocomplete="current-password">
+      </div>
+      <div class="row"><button id="btnLogin" class="sec">Entrar</button><button id="btnRegister" class="sec">Crear cuenta</button></div>
+      <small id="acctMsg"></small>
+    </div>
+    <div id="acctIn" hidden>
+      <span>👤 <b id="acctName"></b> · <span id="cloudState">☁️ En la nube</span></span>
+      <button id="btnLogout" class="link">Salir</button>
+    </div>
+  </div>
+  <div id="lvbox"><b id="lvText">⭐ Nivel 1</b><div class="bar"><i id="lvBar"></i></div><small id="lvNext"></small>
+    <button id="btnRank" class="link">🏆 Ver ranking</button><div id="rankPanel" hidden></div></div>
   <input id="name" maxlength="12" placeholder="Tu nombre">
   <div class="label">Elegí tu clase (todas tienen 💨 Embestir + 💥 Sísmico + una habilidad propia)</div>
   <div id="classes"></div>
@@ -53,14 +69,15 @@
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/config.js?v=4"></script>
-<script src="js/state.js?v=4"></script>
-<script src="js/profile.js?v=4"></script>
-<script src="js/net.js?v=4"></script>
-<script src="js/sim.js?v=4"></script>
-<script src="js/voice.js?v=4"></script>
-<script src="js/render3d.js?v=4"></script>
-<script src="js/ui.js?v=4"></script>
-<script src="js/main.js?v=4"></script>
+<script src="js/config.js?v=5"></script>
+<script src="js/state.js?v=5"></script>
+<script src="js/profile.js?v=5"></script>
+<script src="js/net.js?v=5"></script>
+<script src="js/sim.js?v=5"></script>
+<script src="js/voice.js?v=5"></script>
+<script src="js/render3d.js?v=5"></script>
+<script src="js/account.js?v=5"></script>
+<script src="js/ui.js?v=5"></script>
+<script src="js/main.js?v=5"></script>
 </body>
 </html>

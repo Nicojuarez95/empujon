@@ -12,15 +12,26 @@ Tirá a tus amigos a la lava: el último en pie gana.
 - Los celulares se conectan directo entre sí con **WebRTC** (librería PeerJS, gratis).
 - Para datos móviles se usa un servidor **TURN** de metered.ca (plan gratis de 500 MB/mes).
 - El 3D está hecho con **three.js**.
-- El progreso (nivel, XP, equipo) se guarda en cada celular (`localStorage`).
+- **Cuentas:** con cuenta, el progreso (nivel, XP, clase, equipo, victorias, KOs) se guarda en la nube
+  (Postgres en **Neon**) a través de funciones de Vercel en `api/`. Sin cuenta se juega como invitado
+  y el progreso queda en el celular (`localStorage`); al crear la cuenta se lo lleva.
 
-Todo es gratis: Vercel (hosting), PeerJS (conexión), metered.ca (TURN), three.js (3D).
+Todo es gratis: Vercel (hosting y funciones), Neon (base de datos), PeerJS (conexión), metered.ca (TURN), three.js (3D).
 
 ## Publicar cambios
 
 El repositorio está conectado a Vercel: cada cambio que se sube a la rama `main`
 se publica solo en https://empujon-juego.vercel.app (tarda menos de un minuto).
-No hace falta compilar nada: son archivos estáticos.
+No hace falta compilar nada: el juego son archivos estáticos y `api/` son funciones de Vercel.
+
+Variables de entorno en Vercel (Settings → Environment Variables):
+
+| Variable | Para qué |
+|---|---|
+| `DATABASE_URL` | Conexión a Neon (la carga sola la integración de Neon) |
+| `AUTH_SECRET` | Firma las sesiones. Texto largo al azar; si se cambia, todos tienen que volver a entrar |
+
+La tabla `empujon_players` se crea sola la primera vez que se usa la API.
 
 ## Archivos
 
@@ -36,7 +47,12 @@ No hace falta compilar nada: son archivos estáticos.
 | `js/voice.js` | Chat de voz |
 | `js/render3d.js` | Mundo 3D: plataforma, personajes, alas, efectos |
 | `js/ui.js` | Menú, botones, controles táctiles y teclado, avisos |
+| `js/account.js` | Cuentas: crear, entrar, guardar progreso en la nube, ranking |
 | `js/main.js` | Arranque |
+| `api/_lib.js` | Base de datos, sesiones y utilidades de la API |
+| `api/register.js`, `api/login.js` | Crear cuenta y entrar |
+| `api/me.js`, `api/progress.js` | Leer y guardar el progreso |
+| `api/ranking.js` | Top 20 por experiencia |
 
 ## Cómo agregar cosas
 
@@ -54,7 +70,6 @@ versiones viejas y nuevas en la misma sala.
 
 ## Ideas para seguir
 
-- Cuentas y progreso en la nube (por ejemplo Supabase) para no perder el nivel al cambiar de celular.
 - Tienda con monedas ganadas en partida.
 - Más mapas (hielo, plataformas que se rompen, obstáculos).
 - Modos de juego (equipos, rey de la colina).

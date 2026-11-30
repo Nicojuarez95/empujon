@@ -31,6 +31,14 @@ const UI = {
     const sala = new URLSearchParams(location.search).get('sala');
     if (sala) { $('code').value = sala.toUpperCase(); this.status('Elegí tu clase y tocá "Unirse"'); }
 
+    // Cuenta y ranking
+    if (!Account.available) { $('acct').hidden = true; $('btnRank').hidden = true; }
+    $('btnLogin').onclick = () => this.doAuth('login');
+    $('btnRegister').onclick = () => this.doAuth('register');
+    $('accPass').addEventListener('keydown', e => { if (e.key === 'Enter') this.doAuth('login'); });
+    $('btnLogout').onclick = () => Account.logout();
+    $('btnRank').onclick = () => this.showRanking();
+
     this.initKeyboard();
     this.initTouch();
     addEventListener('resize', () => this.layout());
@@ -78,14 +86,20 @@ const UI = {
       const desc = document.createElement('small'); desc.className = 'eqdesc'; desc.textContent = cur.desc || '';
       row.append(lab, chips, desc); box.append(row);
     }
+    const logged = Profile.account;
+    $('acctOut').hidden = logged; $('acctIn').hidden = !logged;
+    if (logged) $('acctName').textContent = Profile.data.name;
+    $('name').hidden = logged;
+    if (!logged && document.activeElement !== $('name')) $('name').value = Profile.data.name;
     const hasWings = !!Profile.item('back').fly;
     $('flyBtn').style.display = hasWings ? '' : 'none';
-    $('lvChip').textContent = `⭐ Nv ${lv}`;
+    $('lvChip').textContent = `⭐ Nv ${lv}` + (logged ? ' ☁️' : '');
   },
 
   // ---------- Experiencia ----------
   xpBuf: 0, xpTimer: null,
   gainXp(n, why) {
+    Account.record(n, why);
     const up = Profile.addXp(n);
     if (why === 'ko') this.toast(`💥 ¡KO! +${n} XP`, 'big');
     else if (why === 'win') this.toast(`🏆 ¡Ganaste! +${n} XP`, 'big');
@@ -99,6 +113,34 @@ const UI = {
       Net.sendCtl({ t: 'lv', lv: up });
     }
     this.refreshMenu();
+  },
+  // ---------- Cuenta y ranking ----------
+  async doAuth(kind) {
+    const u = $('accUser').value.trim(), p = $('accPass').value;
+    if (!u || !p) { $('acctMsg').textContent = '⚠️ Escribí usuario y contraseña'; return; }
+    $('acctMsg').textContent = kind === 'login' ? 'Entrando...' : 'Creando cuenta...';
+    try {
+      await Account[kind](u, p);
+      $('accPass').value = ''; $('acctMsg').textContent = '';
+      this.status(kind === 'register' ? '¡Cuenta creada! Tu progreso ahora se guarda en la nube.' : `¡Hola de nuevo, ${Profile.data.name}!`);
+    } catch (e) { $('acctMsg').textContent = '⚠️ ' + e.message; }
+  },
+  cloudStatus(t) { $('cloudState').textContent = t; },
+  async showRanking() {
+    const panel = $('rankPanel');
+    if (!panel.hidden) { panel.hidden = true; return; }
+    panel.hidden = false; panel.textContent = 'Cargando...';
+    try {
+      const top = await Account.ranking();
+      panel.textContent = '';
+      if (!top.length) panel.textContent = 'Todavía no hay nadie. ¡Creá una cuenta y sé el primero!';
+      top.forEach((r, i) => {
+        const row = document.createElement('div');
+        row.className = 'rk' + (Profile.account && r.username === Profile.data.name ? ' me' : '');
+        row.textContent = `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${r.username} · Nv ${levelFromXp(r.xp)} · 🏆 ${r.wins} · 💥 ${r.kos}`;
+        panel.append(row);
+      });
+    } catch (e) { panel.textContent = '⚠️ ' + e.message; }
   },
   toast(text, kind = '') {
     const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;

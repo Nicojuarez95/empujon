@@ -1,24 +1,39 @@
-// Perfil del jugador guardado en este celular: nombre, clase, experiencia y equipo.
-const Profile = {
-  data: { name: '', cls: 0, xp: 0, eq: { back: 'none', charm: 'none', hat: 'none' } },
+// Perfil del jugador: nombre, clase, experiencia y equipo.
+// Como invitado se guarda en este celular; con cuenta, en la nube (ver account.js).
+const DEFAULT_PROFILE = () => ({ name: '', cls: 0, xp: 0, eq: { back: 'none', charm: 'none', hat: 'none' } });
 
-  load() {
+const Profile = {
+  data: DEFAULT_PROFILE(),
+  account: false,
+
+  load() { this.data = this.guestData(); },
+  // Progreso de invitado guardado en este celular
+  guestData() {
+    const data = DEFAULT_PROFILE();
     try {
       const d = JSON.parse(localStorage.getItem('emp-profile') || 'null');
-      if (d) this.data = { ...this.data, ...d, eq: { ...this.data.eq, ...(d.eq || {}) } };
-      else { // datos de versiones anteriores
-        this.data.name = localStorage.getItem('emp-name') || '';
-        this.data.cls = +(localStorage.getItem('emp-class') || 0) % CLASSES.length;
-      }
+      if (d) return { ...data, ...d, eq: { ...data.eq, ...(d.eq || {}) } };
+      data.name = localStorage.getItem('emp-name') || '';        // versiones anteriores
+      data.cls = +(localStorage.getItem('emp-class') || 0) % CLASSES.length;
     } catch (_) {}
+    return data;
   },
-  save() { try { localStorage.setItem('emp-profile', JSON.stringify(this.data)); } catch (_) {} },
+  useAccount(p) {
+    this.account = true;
+    this.data = { name: p.username, cls: (p.cls || 0) % CLASSES.length, xp: p.xp, eq: { ...DEFAULT_PROFILE().eq, ...(p.eq || {}) } };
+  },
+  useLocal() { this.account = false; this.load(); },
+  save() {
+    if (this.account) { Account.saveSettings(); return; }
+    try { localStorage.setItem('emp-profile', JSON.stringify(this.data)); } catch (_) {}
+  },
 
   get level() { return levelFromXp(this.data.xp); },
   // Devuelve el nivel nuevo si subió, o 0
   addXp(n) {
     const before = this.level;
-    this.data.xp += n; this.save();
+    this.data.xp += n;
+    if (!this.account) this.save();
     return this.level > before ? this.level : 0;
   },
   item(slot) {

@@ -221,7 +221,7 @@ const Sim = {
       const alive = ps.filter(p => p.alive);
       if (ps.length > 1 && alive.length <= 1) {
         g.state = 'end'; g.timer = 4;
-        for (const p of ps) this.award(p.id, XP.round);
+        for (const p of ps) this.award(p.id, XP.round, 'round');
         if (alive[0]) { alive[0].score++; this.award(alive[0].id, XP.win, 'win'); g.msg = '¡Ganó ' + alive[0].name + '!'; }
         else g.msg = '¡Empate!';
       } else if (ps.length === 1 && alive.length === 0) {
