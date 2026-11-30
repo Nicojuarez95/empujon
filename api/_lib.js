@@ -74,6 +74,9 @@ export async function ensureSchema() {
       await sql`alter table empujon_players add column if not exists prev_week_id integer not null default 0`;
       await sql`alter table empujon_players add column if not exists prev_week_xp integer not null default 0`;
       await sql`alter table empujon_players add column if not exists prize_week integer not null default 0`;
+      // Logros y misiones (para tenerlos igual en todos los dispositivos)
+      await sql`alter table empujon_players add column if not exists ach jsonb not null default '{}'::jsonb`;
+      await sql`alter table empujon_players add column if not exists quests jsonb not null default '{}'::jsonb`;
       await sql`create table if not exists empujon_trades (
         id bigserial primary key,
         from_id bigint not null references empujon_players(id) on delete cascade,
@@ -124,7 +127,19 @@ export function cleanEq(eq) {
 export const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.trunc(Number(v) || 0)));
 // Lo que se le muestra al jugador (nunca la contraseña)
 export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {}, gold: r.gold || 0,
-                                     potions: r.potions || 0, gems: r.gems || 0, hasRecovery: !!r.recovery_hash });
+                                     potions: r.potions || 0, gems: r.gems || 0, hasRecovery: !!r.recovery_hash, ach: r.ach || {}, quests: r.quests || {} });
+// Limpia un objeto { clave: número } (logros y misiones): pocas claves, cortas, números enteros
+function cleanMap(m, maxKeys, maxVal) {
+  const out = {};
+  if (!m || typeof m !== 'object') return out;
+  for (const k of Object.keys(m).slice(0, maxKeys)) {
+    if (!/^[A-Za-z0-9_]{1,30}$/.test(k)) continue;
+    const v = Math.trunc(Number(m[k]) || 0); if (v > 0 || v === 0) out[k] = Math.max(0, Math.min(maxVal, v));
+  }
+  return out;
+}
+export const cleanAch = a => ({ stats: cleanMap(a && a.stats, 120, 1e9), got: cleanMap(a && a.got, 120, 1e13) });
+export const cleanQuests = q => ({ active: cleanMap(q && q.active, 5, 1000), done: cleanMap(q && q.done, 60, 1e6) });
 // Semana del ranking: empieza el lunes a las 00:00 (hora de Argentina, UTC-3)
 export const weekId = (t = Date.now()) => Math.floor((t / 1000 - 4 * 86400 - 3 * 3600) / (7 * 86400));
 // Puntos de la semana anterior de cada jugador (para el premio del top 3)

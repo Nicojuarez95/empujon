@@ -1,6 +1,6 @@
 // =====================================================================
 //  LOGROS: metas para ir completando. Cada uno da experiencia (y monedas).
-//  Se guardan en este celular, separados por cuenta.
+//  Con cuenta se guardan en la nube (api/progress.js); como invitado, en este celular.
 //  Para agregar uno: sumalo a ACHIEVEMENTS con la estadística que mira.
 // =====================================================================
 
@@ -30,12 +30,23 @@ const ACHIEVEMENTS = [
 const Ach = {
   stats: {}, got: {},
   key() { return 'emp-ach:' + (Account.user ? Account.user.username.toLowerCase() : 'invitado'); },
+  // Con cuenta se guardan en la nube (iguales en el celu y en la compu); como invitado, en este celular.
   load() {
-    try { const d = JSON.parse(localStorage.getItem(this.key()) || '{}'); this.stats = d.stats || {}; this.got = d.got || {}; }
-    catch (_) { this.stats = {}; this.got = {}; }
+    let d = {}; try { d = JSON.parse(localStorage.getItem(this.key()) || '{}'); } catch (_) {}
+    this.stats = { ...(d.stats || {}) }; this.got = { ...(d.got || {}) };
+    const c = Account.user && Account.user.ach;
+    if (c) {   // junta lo de la nube con lo que haya en este celular (no se pierde nada)
+      for (const k in c.stats || {}) this.stats[k] = Math.max(this.stats[k] || 0, c.stats[k]);
+      for (const k in c.got || {}) this.got[k] = this.got[k] || c.got[k];
+    }
     this.bump('level', Profile.level, true, true);
+    this.save();
   },
-  save() { try { localStorage.setItem(this.key(), JSON.stringify({ stats: this.stats, got: this.got })); } catch (_) {} },
+  data() { return { stats: this.stats, got: this.got }; },
+  save() {
+    try { localStorage.setItem(this.key(), JSON.stringify(this.data())); } catch (_) {}
+    if (Account.user) { Account.user.ach = this.data(); Account.saveSettings(); }
+  },
   // Suma (o guarda el máximo) de una estadística y revisa si se cumplió algún logro
   bump(stat, v = 1, max = false, quiet = false) {
     const old = this.stats[stat] || 0;
@@ -62,7 +73,8 @@ const Ach = {
   count() { return ACHIEVEMENTS.filter(A => this.got[A.id]).length; },
   open() {
     Panel.open(`🏅 Logros (${this.count()}/${ACHIEVEMENTS.length})`, b => {
-      b.append(Panel.el('p', 'inote', 'Cada logro te da experiencia y monedas. Se guardan en este celular' + (Account.user ? ` para la cuenta ${Account.user.username}.` : ' (como invitado).')));
+      b.append(Panel.el('p', 'inote', 'Cada logro te da experiencia y monedas. ' + (Account.user ? `☁️ Se guardan en la nube con tu cuenta ${Account.user.username}: los ves igual en el celu y en la compu.`
+                                                                                      : 'Como invitado se guardan solo en este celular: creá una cuenta para tenerlos en la nube.')));
       for (const A of ACHIEVEMENTS) {
         const done = !!this.got[A.id], have = Math.min(A.goal, this.stats[A.stat] || 0);
         const row = Panel.el('div', 'qrow' + (done ? ' achdone' : ''));

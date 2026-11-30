@@ -42,7 +42,8 @@ const Account = {
 
   async register(username, password) {
     const local = Profile.guestData(), inv = Inventory.guestData();
-    const d = await this.api('register', { username, password, xp: local.xp, cls: local.cls, eq: local.eq, items: inv.items, gold: inv.gold, gems: inv.gems });
+    const d = await this.api('register', { username, password, xp: local.xp, cls: local.cls, eq: local.eq, items: inv.items, gold: inv.gold, gems: inv.gems,
+                                           ach: Ach.data(), quests: Quests.data() });
     this.setToken(d.token); this.apply(d.profile, d.items);
     if (d.recovery) AccountUI.showCode(d.recovery, true);
     try { localStorage.removeItem('emp-inv'); } catch (_) {}   // los objetos ya están en la cuenta
@@ -76,7 +77,7 @@ const Account = {
     this.pending = { xp: 0, wins: 0, kos: 0, games: 0 };
     this.saving = true;
     try {
-      const d = await this.api('progress', { ...send, cls: Profile.data.cls, eq: Profile.data.eq });
+      const d = await this.api('progress', { ...send, cls: Profile.data.cls, eq: Profile.data.eq, ach: Ach.data(), quests: Quests.data() });
       this.user = d.profile;
       Inventory.fromServer(null, d.profile.gold + Math.floor(this.pending.xp / 2));
       UI.cloudStatus('☁️ Guardado');

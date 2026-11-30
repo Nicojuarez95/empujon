@@ -17,12 +17,23 @@ const Panel = {
 const Quests = {
   active: {}, done: {},
   key() { return 'emp-quests:' + (Account.user ? Account.user.username.toLowerCase() : 'invitado'); },
+  // Con cuenta, las misiones se guardan en la nube; como invitado, en este celular
   load() {
-    try { const d = JSON.parse(localStorage.getItem(this.key()) || '{}'); this.active = d.active || {}; this.done = d.done || {}; }
-    catch (_) { this.active = {}; this.done = {}; }
+    let d = {}; try { d = JSON.parse(localStorage.getItem(this.key()) || '{}'); } catch (_) {}
+    const c = Account.user && Account.user.quests;
+    // la nube manda; si la nube está vacía (cuenta de antes), se usa lo de este celular
+    const src = c && (Object.keys(c.active || {}).length || Object.keys(c.done || {}).length) ? c : d;
+    this.active = { ...(src.active || {}) }; this.done = { ...(src.done || {}) };
+    if (c) for (const k in d.done || {}) this.done[k] = Math.max(this.done[k] || 0, d.done[k]);
+    this.track();
+    if (Account.user && src === d && (Object.keys(this.active).length || Object.keys(this.done).length)) this.save();
+  },
+  data() { return { active: this.active, done: this.done }; },
+  save() {
+    try { localStorage.setItem(this.key(), JSON.stringify(this.data())); } catch (_) {}
+    if (Account.user) { Account.user.quests = this.data(); Account.saveSettings(); }
     this.track();
   },
-  save() { try { localStorage.setItem(this.key(), JSON.stringify({ active: this.active, done: this.done })); } catch (_) {} this.track(); },
   accept(q) {
     if (Object.keys(this.active).length >= 3) return UI.toast('Podés tener hasta 3 misiones a la vez');
     this.active[q.id] = 0; this.save(); Sfx.play('pickup2'); Panel.refresh();
