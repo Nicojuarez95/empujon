@@ -6,7 +6,7 @@
 const Sim = {
   players: {}, conns: {}, shots: [], pickups: [], pendingFx: [], tickCount: 0, lastMetaStr: '',
   game: { state: 'lobby', r: CONFIG.MAXR, timer: 0, t: 0, msg: 'Practicá: el anfitrión empieza', feed: [] },
-  spawnIn: 1,
+  spawnIn: 1, mode: 'arena',
 
   count() { return Object.keys(this.players).length; },
 
@@ -90,6 +90,7 @@ const Sim = {
   },
   quake(p, ps) {               // 💥 Sísmico: lo tienen todas las clases
     const Q = CONFIG.QUAKE; p.qcd = Q.cd * this.cdr(p);
+    if (this.mode === 'adventure') return PvE.quake(p);
     let any = false;
     for (const q of ps) if (q !== p && q.alive && q.fly <= 0) {
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
@@ -105,7 +106,10 @@ const Sim = {
     p.kcd = CLASSES[p.cls].cd * this.cdr(p);
     if (p.cls === 0) this.shoot(p, 2);
     else if (p.cls === 1) this.shoot(p, 0);
-    else if (p.cls === 2) { this.addFx(1, p.x, p.y); p.x += p.fx * 180; p.y += p.fy * 180; this.addFx(1, p.x, p.y); }
+    else if (p.cls === 2) {
+      this.addFx(1, p.x, p.y); p.x += p.fx * 180; p.y += p.fy * 180; this.addFx(1, p.x, p.y);
+      if (this.mode === 'adventure') PvE.aoe(p, p.x, p.y, 70, DMG.shadow, 300);   // aparece golpeando
+    }
     else this.shoot(p, 1);
   },
   spawnPickup() {
@@ -117,7 +121,81 @@ const Sim = {
     else p.buff[ty] = POWERUPS[ty].dur;
   },
 
+  // Mueve a un jugador según lo que toca (devuelve false si está cayendo a la lava)
+  movePlayer(p, dt, frozen, ps) {
+    if (p.emoT > 0) { p.emoT -= dt; if (p.emoT <= 0) p.emo = -1; }
+    if (!p.alive) { p.fall = Math.max(0, p.fall - dt * 1.5); return false; }
+    for (let b = 0; b < 4; b++) if (p.buff[b] > 0) p.buff[b] -= dt;
+    const i = p.input || {};
+    let ax = (i.right ? 1 : 0) - (i.left ? 1 : 0), ay = (i.down ? 1 : 0) - (i.up ? 1 : 0);
+    let l = Math.hypot(ax, ay); if (l) { ax /= l; ay /= l; }
+    if (i.jx || i.jy) { ax = i.jx; ay = i.jy; l = Math.hypot(ax, ay); }
+    if (l > 0.15) { p.fx = ax / l; p.fy = ay / l; }
+    const cdr = this.cdr(p);
+    if (!frozen) {
+      const acc = this.accel(p);
+      p.vx += ax * acc * dt; p.vy += ay * acc * dt;
+      if ((i.dash || 0) !== (p.last.dash || 0) && p.cd <= 0) {
+        p.vx += p.fx * CONFIG.DASH.power; p.vy += p.fy * CONFIG.DASH.power; p.cd = CONFIG.DASH.cd * cdr;
+        this.addFx(5, p.x, p.y, Math.round(Math.atan2(p.fx, p.fy) * 100));
+      }
+      if ((i.sk || 0) !== (p.last.sk || 0) && p.kcd <= 0) this.skill(p);
+      if ((i.sq || 0) !== (p.last.sq || 0) && p.qcd <= 0) this.quake(p, ps);
+      if ((i.fl || 0) !== (p.last.fl || 0) && p.fcd <= 0 && p.gs.fly > 0 && p.fly <= 0) {
+        p.fly = p.gs.fly; p.fcd = CONFIG.FLY_CD * cdr; this.addFx(9, p.x, p.y);
+      }
+    }
+    p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0 };
+    p.cd = Math.max(0, p.cd - dt); p.kcd = Math.max(0, p.kcd - dt); p.qcd = Math.max(0, p.qcd - dt);
+    p.fcd = Math.max(0, p.fcd - dt); p.fly = Math.max(0, p.fly - dt);
+    const f = Math.pow(CONFIG.FRICTION, dt); p.vx *= f; p.vy *= f;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    return true;
+  },
+  // Proyectiles: en la arena empujan jugadores; en la aventura los maneja pve.js
+  updateShots(ps, dt) {
+    if (this.mode === 'adventure') return PvE.updateShots(ps, dt);
+    for (const s of this.shots) {
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      for (const q of ps) {
+        if (q.id === s.o || !q.alive || q.fly > 0) continue;
+        if (Math.hypot(q.x - s.x, q.y - s.y) < CONFIG.PR + SHOTS[s.ty].rad) {
+          const sp = Math.hypot(s.vx, s.vy) || 1, k = SHOTS[s.ty].knock * s.k / this.mass(q);
+          q.vx += s.vx / sp * k; q.vy += s.vy / sp * k; s.life = 0;
+          this.hit(q, s.o); this.award(s.o, XP.hit); this.addFx(2, s.x, s.y); break;
+        }
+      }
+    }
+    this.shots = this.shots.filter(s => s.life > 0);
+
+  },
+  // Choques entre jugadores (los más pesados se mueven menos)
+  collidePlayers(ps, markHits) {
+    const PR = CONFIG.PR;
+    for (let a = 0; a < ps.length; a++) for (let b = a + 1; b < ps.length; b++) {
+      const p = ps[a], q = ps[b];
+      if (!p.alive || !q.alive || p.fly > 0 || q.fly > 0) continue;
+      let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
+      if (d === 0) { dx = 1; dy = 0; d = 1; }
+      if (d < PR * 2) {
+        const mp = this.mass(p), mq = this.mass(q);
+        const nx = dx / d, ny = dy / d, ov = PR * 2 - d;
+        p.x -= nx * ov * mq / (mp + mq); p.y -= ny * ov * mq / (mp + mq);
+        q.x += nx * ov * mp / (mp + mq); q.y += ny * ov * mp / (mp + mq);
+        const rv = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
+        if (rv < 0) {
+          const j = -(1 + 1.3) * rv / (1 / mp + 1 / mq);
+          const kp = this.knock(p), kq = this.knock(q);
+          p.vx -= j / mp * nx * kq; p.vy -= j / mp * ny * kq; q.vx += j / mq * nx * kp; q.vy += j / mq * ny * kp;
+          if (markHits && rv < -150) { this.hit(p, q.id); this.hit(q, p.id); }
+        }
+      }
+    }
+
+  },
+
   tick() {
+    if (this.mode === 'adventure') return PvE.tick();
     const dt = 1 / 60, g = this.game, ps = Object.values(this.players);
 
     // --- Estado de la ronda ---
@@ -148,33 +226,7 @@ const Sim = {
     // --- Jugadores ---
     const frozen = g.state === 'countdown';
     for (const p of ps) {
-      if (p.emoT > 0) { p.emoT -= dt; if (p.emoT <= 0) p.emo = -1; }
-      if (!p.alive) { p.fall = Math.max(0, p.fall - dt * 1.5); continue; }
-      for (let b = 0; b < 4; b++) if (p.buff[b] > 0) p.buff[b] -= dt;
-      const i = p.input || {};
-      let ax = (i.right ? 1 : 0) - (i.left ? 1 : 0), ay = (i.down ? 1 : 0) - (i.up ? 1 : 0);
-      let l = Math.hypot(ax, ay); if (l) { ax /= l; ay /= l; }
-      if (i.jx || i.jy) { ax = i.jx; ay = i.jy; l = Math.hypot(ax, ay); }
-      if (l > 0.15) { p.fx = ax / l; p.fy = ay / l; }
-      const cdr = this.cdr(p);
-      if (!frozen) {
-        const acc = this.accel(p);
-        p.vx += ax * acc * dt; p.vy += ay * acc * dt;
-        if ((i.dash || 0) !== (p.last.dash || 0) && p.cd <= 0) {
-          p.vx += p.fx * CONFIG.DASH.power; p.vy += p.fy * CONFIG.DASH.power; p.cd = CONFIG.DASH.cd * cdr;
-          this.addFx(5, p.x, p.y, Math.round(Math.atan2(p.fx, p.fy) * 100));
-        }
-        if ((i.sk || 0) !== (p.last.sk || 0) && p.kcd <= 0) this.skill(p);
-        if ((i.sq || 0) !== (p.last.sq || 0) && p.qcd <= 0) this.quake(p, ps);
-        if ((i.fl || 0) !== (p.last.fl || 0) && p.fcd <= 0 && p.gs.fly > 0 && p.fly <= 0) {
-          p.fly = p.gs.fly; p.fcd = CONFIG.FLY_CD * cdr; this.addFx(9, p.x, p.y);
-        }
-      }
-      p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0 };
-      p.cd = Math.max(0, p.cd - dt); p.kcd = Math.max(0, p.kcd - dt); p.qcd = Math.max(0, p.qcd - dt);
-      p.fcd = Math.max(0, p.fcd - dt); p.fly = Math.max(0, p.fly - dt);
-      const f = Math.pow(CONFIG.FRICTION, dt); p.vx *= f; p.vy *= f;
-      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (!this.movePlayer(p, dt, frozen, ps)) continue;
       if (g.state === 'play') { p.aliveT += dt; if (p.aliveT >= 10) { p.aliveT -= 10; this.award(p.id, XP.survive10); } }
       for (let k = this.pickups.length - 1; k >= 0; k--) {
         const u = this.pickups[k];
@@ -186,40 +238,10 @@ const Sim = {
     }
 
     // --- Proyectiles ---
-    for (const s of this.shots) {
-      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-      for (const q of ps) {
-        if (q.id === s.o || !q.alive || q.fly > 0) continue;
-        if (Math.hypot(q.x - s.x, q.y - s.y) < CONFIG.PR + SHOTS[s.ty].rad) {
-          const sp = Math.hypot(s.vx, s.vy) || 1, k = SHOTS[s.ty].knock * s.k / this.mass(q);
-          q.vx += s.vx / sp * k; q.vy += s.vy / sp * k; s.life = 0;
-          this.hit(q, s.o); this.award(s.o, XP.hit); this.addFx(2, s.x, s.y); break;
-        }
-      }
-    }
-    this.shots = this.shots.filter(s => s.life > 0);
+    this.updateShots(ps, dt);
 
-    // --- Choques entre jugadores (los más pesados se mueven menos) ---
-    const PR = CONFIG.PR;
-    for (let a = 0; a < ps.length; a++) for (let b = a + 1; b < ps.length; b++) {
-      const p = ps[a], q = ps[b];
-      if (!p.alive || !q.alive || p.fly > 0 || q.fly > 0) continue;
-      let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
-      if (d === 0) { dx = 1; dy = 0; d = 1; }
-      if (d < PR * 2) {
-        const mp = this.mass(p), mq = this.mass(q);
-        const nx = dx / d, ny = dy / d, ov = PR * 2 - d;
-        p.x -= nx * ov * mq / (mp + mq); p.y -= ny * ov * mq / (mp + mq);
-        q.x += nx * ov * mp / (mp + mq); q.y += ny * ov * mp / (mp + mq);
-        const rv = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
-        if (rv < 0) {
-          const j = -(1 + 1.3) * rv / (1 / mp + 1 / mq);
-          const kp = this.knock(p), kq = this.knock(q);
-          p.vx -= j / mp * nx * kq; p.vy -= j / mp * ny * kq; q.vx += j / mq * nx * kp; q.vy += j / mq * ny * kp;
-          if (rv < -150) { this.hit(p, q.id); this.hit(q, p.id); }
-        }
-      }
-    }
+    // --- Choques entre jugadores ---
+    this.collidePlayers(ps, true);
 
     // --- Caídas a la lava ---
     for (const p of ps) {
@@ -248,7 +270,8 @@ const Sim = {
   // Red liviana: datos fijos solo cuando cambian; posiciones 20 veces por segundo
   broadcast(ps) {
     const g = this.game, pct = (v, max) => max > 0 ? Math.round(v / max * 100) : 0;
-    const meta = { st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
+    const adv = this.mode === 'adventure';
+    const meta = { mode: this.mode, st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
                    p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, 0, p.eq.hat.id,
                                    // equipo visible para todos: [modelo, tier, +nivel] de cada ranura (tier -1 = nada)
                                    ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].b, p.gear[s].t, p.gear[s].p] : [0, -1, 0])]) };
@@ -261,18 +284,28 @@ const Sim = {
         return [Math.round(p.x), Math.round(p.y), p.alive ? 1 : 0, Math.round(p.fall * 100),
                 pct(p.cd, CONFIG.DASH.cd * cdr), pct(p.kcd, CLASSES[p.cls].cd * cdr), pct(p.qcd, CONFIG.QUAKE.cd * cdr),
                 Math.round(Math.atan2(p.fx, p.fy) * 100), p.fly > 0 ? 1 : 0, bm, pct(p.fcd, CONFIG.FLY_CD * cdr),
-                Math.ceil(p.buff[0]), Math.ceil(p.buff[1]), Math.ceil(p.buff[3])];
+                Math.ceil(p.buff[0]), Math.ceil(p.buff[1]), Math.ceil(p.buff[3]),
+                p.maxHp ? Math.max(0, Math.round(p.hp / p.maxHp * 100)) : 100, Math.ceil(p.respawn || 0), Math.round(p.hp || 0), p.maxHp || 0];
       }),
       s: this.shots.map(s => [Math.round(s.x), Math.round(s.y), s.ty, Math.round(s.vx), Math.round(s.vy)]),
       u: this.pickups.map(u => [Math.round(u.x), Math.round(u.y), u.ty]),
     };
+    // En la aventura cada uno recibe solo lo que tiene cerca (monstruos, disparos, efectos)
+    const near = (x, y) => a => Math.abs(a[0] - x) < WORLD.VIEW && Math.abs(a[1] - y) < WORLD.VIEW;
+    if (adv) {
+      const me = this.players[S.myId] || { x: 0, y: 0 };
+      q.m = PvE.mobsNear(me.x, me.y); q.b = PvE.bosses();
+    }
     S.view = Net.buildView(meta, q); S.viewTime = performance.now();
     if (metaStr !== this.lastMetaStr) { this.lastMetaStr = metaStr; Voice.sync(meta.p); }
     if (++this.tickCount % CONFIG.NET_EVERY === 0) {
-      q.fx = this.pendingFx; this.pendingFx = [];
+      const fx = this.pendingFx; this.pendingFx = [];
       for (const c of Object.values(this.conns)) if (c.open) {
         if (c.lastMeta !== metaStr) { c.send({ t: 'm', ...meta }); c.lastMeta = metaStr; }
-        c.send({ t: 'q', ...q });
+        if (adv) {
+          const p = this.players[c.peer] || { x: 0, y: 0 }, ok = near(p.x, p.y);
+          c.send({ t: 'q', ...q, m: PvE.mobsNear(p.x, p.y), s: q.s.filter(ok), fx: fx.filter(f => ok([f[1], f[2]])) });
+        } else c.send({ t: 'q', ...q, fx });
       }
     }
   },

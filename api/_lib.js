@@ -54,6 +54,8 @@ export async function ensureSchema() {
       )`;
       await sql`create index if not exists empujon_items_player on empujon_items (player_id)`;
       await sql`alter table empujon_players add column if not exists starter_wings boolean not null default false`;
+      await sql`alter table empujon_players add column if not exists last_pve timestamptz`;
+      await sql`alter table empujon_players add column if not exists last_boss timestamptz`;
     })();
   }
   try { await ready; } catch (e) { ready = null; throw e; }

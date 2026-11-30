@@ -1,0 +1,101 @@
+// =====================================================================
+//  MUNDO ABIERTO (modo Aventura): zonas, monstruos, jefes y fórmulas.
+//  La decoración se genera con una semilla fija: todos ven el mismo mundo
+//  sin mandarlo por la red. Para agregar un monstruo o una zona, sumalo acá.
+// =====================================================================
+
+const WORLD = {
+  R: 4000,                 // radio del mundo (afuera hay lava)
+  TOWN_R: 360,             // pueblo: zona segura que cura
+  VIEW: 1700,              // distancia a la que te llegan monstruos por la red
+  SEED: 20261130,
+
+  ZONES: [
+    { id: 'town',    n: 'Pueblo',   e: '🏘️', r0: 0,    r1: 360,  lv: [0, 0],   tex: 'cobble', safe: true },
+    { id: 'forest',  n: 'Bosque',   e: '🌲', r0: 360,  r1: 1300, lv: [1, 5],   tex: 'grass',    mobs: ['slime', 'wolf'],          count: 22, boss: 'slimeKing' },
+    { id: 'swamp',   n: 'Pantano',  e: '🍄', r0: 1300, r1: 2300, lv: [6, 10],  tex: 'swamp',    mobs: ['spider', 'skeleton'],     count: 20, boss: 'boneLord' },
+    { id: 'desert',  n: 'Desierto', e: '🏜️', r0: 2300, r1: 3200, lv: [11, 15], tex: 'sand',     mobs: ['scorpion', 'sandGolem'],  count: 18, boss: 'bigScorpion' },
+    { id: 'volcano', n: 'Volcán',   e: '🌋', r0: 3200, r1: 4000, lv: [16, 20], tex: 'volcanic', mobs: ['demon', 'lavaGolem'],     count: 16, boss: 'lavaDragon' },
+  ],
+
+  // hp/dmg/xp son multiplicadores sobre la fórmula base por nivel
+  MOBS: {
+    slime:      { n: 'Slime',              model: 'slime',    color: '#5fd35f', size: 16, hp: 0.8, dmg: 0.6, xp: 0.8, speed: 150, atkCd: 1.2, aggro: 260 },
+    wolf:       { n: 'Lobo',               model: 'wolf',     color: '#8d8d8d', size: 18, hp: 1.0, dmg: 1.0, xp: 1.0, speed: 270, atkCd: 1.0, aggro: 340 },
+    spider:     { n: 'Araña',              model: 'spider',   color: '#4b3a5a', size: 18, hp: 0.9, dmg: 1.1, xp: 1.0, speed: 250, atkCd: 0.9, aggro: 320 },
+    skeleton:   { n: 'Esqueleto arquero',  model: 'skeleton', color: '#e8e2d0', size: 16, hp: 0.8, dmg: 0.9, xp: 1.1, speed: 170, atkCd: 1.8, aggro: 420,
+                  ranged: { shot: 3, range: 360, keep: 220 } },
+    scorpion:   { n: 'Escorpión',          model: 'scorpion', color: '#c9862f', size: 20, hp: 1.1, dmg: 1.2, xp: 1.1, speed: 230, atkCd: 1.0, aggro: 330 },
+    sandGolem:  { n: 'Gólem de arena',     model: 'golem',    color: '#d8b86a', size: 26, hp: 1.8, dmg: 1.4, xp: 1.4, speed: 130, atkCd: 1.6, aggro: 280, mass: 3 },
+    demon:      { n: 'Demonio',            model: 'demon',    color: '#c0262d', size: 20, hp: 1.1, dmg: 1.3, xp: 1.3, speed: 250, atkCd: 1.6, aggro: 400,
+                  ranged: { shot: 4, range: 330, keep: 200 } },
+    lavaGolem:  { n: 'Gólem de lava',      model: 'golem',    color: '#3a2a2a', glow: '#ff5a00', size: 28, hp: 2.0, dmg: 1.6, xp: 1.6, speed: 130, atkCd: 1.6, aggro: 280, mass: 3 },
+    // Jefes: uno por zona, nivel fijo, ataques especiales
+    slimeKing:  { n: 'Rey Slime',            model: 'slime',    color: '#2fbf6f', size: 50, hp: 0.8, dmg: 0.8, xp: 1, speed: 120, atkCd: 1.4, aggro: 480, boss: true, lv: 6,  mass: 6, slam: true },
+    boneLord:   { n: 'Señor de los Huesos',  model: 'skeleton', color: '#f2ecda', size: 42, hp: 0.9, dmg: 0.9, xp: 1, speed: 140, atkCd: 1.2, aggro: 520, boss: true, lv: 11, mass: 6, volley: 3,
+                  ranged: { shot: 3, range: 420, keep: 150 } },
+    bigScorpion:{ n: 'Escorpión Emperador',  model: 'scorpion', color: '#e0a030', size: 50, hp: 1.0, dmg: 1.0, xp: 1, speed: 170, atkCd: 1.1, aggro: 500, boss: true, lv: 16, mass: 7, slam: true },
+    lavaDragon: { n: 'Dragón de Lava',       model: 'dragon',   color: '#b3261e', glow: '#ff7a00', size: 60, hp: 1.1, dmg: 1.0, xp: 1, speed: 150, atkCd: 1.3, aggro: 560, boss: true, lv: 22, mass: 8, slam: true, volley: 4,
+                  ranged: { shot: 4, range: 420, keep: 160 } },
+  },
+
+  // ---------- Fórmulas ----------
+  mobHp(T, lv) { return Math.round(T.hp * (20 + 14 * lv) * (T.boss ? 14 : 1)); },
+  mobDmg(T, lv) { return T.dmg * (5 + 2.5 * lv) * (T.boss ? 1.8 : 1); },
+  mobXp(T, lv) { return Math.round(T.xp * (6 + 4 * lv) * (T.boss ? 10 : 1)); },
+  playerMaxHp(lv, gs) { return Math.round((100 + 12 * (lv - 1)) * gs.mass); },
+  playerDmg(lv, gs, mult) { return (10 + 3 * (lv - 1)) * gs.knock * mult; },
+  // Menos XP si el monstruo es mucho más débil que vos; un poco más si es más fuerte
+  xpMult(mobLv, pLv) { return mobLv < pLv - 5 ? 0.2 : Math.max(0.2, Math.min(1.5, 1 + (mobLv - pLv) * 0.1)); },
+
+  zoneIndex(x, y) {
+    const d = Math.hypot(x, y);
+    for (let i = 0; i < this.ZONES.length; i++) if (d < this.ZONES[i].r1) return i;
+    return this.ZONES.length - 1;
+  },
+
+  // ---------- Generación con semilla (igual en todos los celulares) ----------
+  rng(seed) {
+    let a = seed >>> 0;
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  },
+  // Dónde aparece cada monstruo y cada jefe
+  spawns() {
+    const r = this.rng(this.SEED), out = [];
+    this.ZONES.forEach((Z, zi) => {
+      if (!Z.mobs) return;
+      for (let k = 0; k < Z.count; k++) {
+        const a = r() * Math.PI * 2, d = Z.r0 + 90 + r() * (Z.r1 - Z.r0 - 180);
+        const type = Z.mobs[Math.floor(r() * Z.mobs.length)];
+        out.push({ type, zone: zi, x: Math.cos(a) * d, y: Math.sin(a) * d, lv: Z.lv[0] + Math.floor(r() * (Z.lv[1] - Z.lv[0] + 1)) });
+      }
+      const a = (zi * 90 + 45) * Math.PI / 180, d = (Z.r0 + Z.r1) / 2;
+      out.push({ type: Z.boss, zone: zi, x: Math.cos(a) * d, y: Math.sin(a) * d, lv: this.MOBS[Z.boss].lv, boss: true });
+    });
+    return out;
+  },
+  // Decoración: árboles, rocas, cactus, casas...
+  decor() {
+    const r = this.rng(this.SEED + 1), D = { tree: [], pine: [], dead: [], mush: [], rock: [], cactus: [], lavapool: [], house: [], bones: [] };
+    const lairs = this.spawns().filter(s => s.boss);   // las guaridas de los jefes quedan despejadas
+    const scatter = (list, zi, n, size) => {
+      const Z = this.ZONES[zi];
+      for (let k = 0; k < n; k++) {
+        const a = r() * Math.PI * 2, d = Z.r0 + 40 + r() * (Z.r1 - Z.r0 - 80), x = Math.cos(a) * d, y = Math.sin(a) * d;
+        const s = size[0] + r() * (size[1] - size[0]), rot = r() * Math.PI * 2;
+        if (lairs.some(L => Math.hypot(L.x - x, L.y - y) < 240)) continue;
+        list.push({ x, y, s, rot });
+      }
+    };
+    scatter(D.tree, 1, 160, [0.8, 1.5]); scatter(D.pine, 1, 120, [0.9, 1.7]); scatter(D.rock, 1, 40, [0.5, 1.1]);
+    scatter(D.dead, 2, 120, [0.8, 1.4]); scatter(D.mush, 2, 140, [0.6, 1.8]); scatter(D.rock, 2, 40, [0.6, 1.2]);
+    scatter(D.cactus, 3, 140, [0.7, 1.5]); scatter(D.rock, 3, 90, [0.7, 1.8]); scatter(D.bones, 3, 50, [0.8, 1.3]);
+    scatter(D.rock, 4, 120, [0.8, 2.2]); scatter(D.lavapool, 4, 50, [0.8, 1.8]); scatter(D.dead, 4, 40, [0.8, 1.2]);
+    for (let k = 0; k < 9; k++) {           // casas del pueblo, en círculo alrededor de la plaza
+      const a = k / 9 * Math.PI * 2 + 0.3, d = 230;
+      D.house.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, s: 0.9 + r() * 0.3, rot: -a + Math.PI / 2 });
+    }
+    return D;
+  },
+};
+WORLD.MOB_IDS = Object.keys(WORLD.MOBS);

@@ -35,11 +35,13 @@ const CLASSES = [
     desc: 'Flechas rápidas de lejos que se recargan enseguida.' },
 ];
 
-// Proyectiles: 0 fuego, 1 flecha, 2 hacha
+// Proyectiles: 0 fuego, 1 flecha, 2 hacha (jugadores) · 3 flecha de hueso, 4 bola de fuego (monstruos)
 const SHOTS = [
   { speed: 600,  life: 1.4, rad: 12, knock: 580 },
   { speed: 1050, life: 0.9, rad: 6,  knock: 400 },
   { speed: 660,  life: 1.0, rad: 14, knock: 720 },
+  { speed: 620,  life: 1.0, rad: 8,  knock: 0 },
+  { speed: 460,  life: 1.5, rad: 13, knock: 0 },
 ];
 
 // Cosméticos que se desbloquean por nivel. lv = nivel en el que se desbloquea.

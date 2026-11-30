@@ -30,6 +30,20 @@ export default route(['POST'], async req => {
       }
       out.item = it;
     }
+  } else if (b.action === 'pveloot') {
+    // Botín de monstruos (modo Aventura). Límite: uno cada 12 s, y de jefe uno cada 80 s.
+    const zone = clampInt(b.zone, 1, 4), boss = !!b.boss;
+    const ok = boss
+      ? await sql`update empujon_players set last_boss = now() where id = ${pid} and (last_boss is null or last_boss < now() - interval '80 seconds') returning id`
+      : await sql`update empujon_players set last_pve = now() where id = ${pid} and (last_pve is null or last_pve < now() - interval '12 seconds') returning id`;
+    if (!ok.length) out.reason = 'cooldown';
+    else {
+      const it = IC.roll(0.15 * zone + (boss ? 1.5 : 0));
+      const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
+      if (n >= IC.MAX_ITEMS) { out.soldFull = IC.sellValue(it); await sql`update empujon_players set gold = gold + ${out.soldFull} where id = ${pid}`; }
+      else { const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`; it.id = Number(row.id); }
+      out.item = it;
+    }
   } else if (b.action === 'starter') {
     // Regalo único: quien ya era nivel 3+ (cuando las alas eran por nivel) recibe Alas de ángel Comunes
     const ok = await sql`update empujon_players set starter_wings = true

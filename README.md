@@ -1,7 +1,10 @@
 # Empujón
 
-Juego multijugador en 3D para el navegador (celular o compu), hasta 8 jugadores.
-Tirá a tus amigos a la lava: el último en pie gana.
+Juego multijugador en 3D para el navegador (celular o compu), hasta 8 jugadores. Dos modos:
+
+- **⚔️ Arena (PvP):** tirá a tus amigos a la lava, el último en pie gana.
+- **🌍 Aventura (PvE):** mundo abierto con 5 zonas por nivel (pueblo, bosque, pantano, desierto, volcán),
+  monstruos, un jefe por zona, vida y daño, botín y experiencia.
 
 **Jugar:** https://empujon-juego.vercel.app
 
@@ -44,6 +47,9 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
 | `js/profile.js` | Perfil guardado en el celular (nombre, clase, XP, equipo) |
 | `js/net.js` | Conexión: crear sala, unirse, mensajes |
 | `js/sim.js` | Simulación (física, habilidades, KOs, XP). Solo la corre el anfitrión |
+| `js/world.js` | **Mundo abierto**: zonas, monstruos, jefes, fórmulas de vida/daño/XP y decoración con semilla |
+| `js/pve.js` | Simulación del modo Aventura: inteligencia de monstruos, ataques de jefes, daño, muerte y recompensas |
+| `js/render-world.js` | Mundo 3D: terreno con texturas por zona, árboles, pueblo, guaridas y modelos de monstruos |
 | `js/voice.js` | Chat de voz |
 | `js/render3d.js` | Mundo 3D: plataforma, personajes, alas, efectos |
 | `js/ui.js` | Menú, botones, controles táctiles y teclado, avisos |
@@ -71,6 +77,9 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
   Si se tiene que ver en el personaje, dibujalo en `render3d.js` (`addHat` / `addWings`).
 - **Una clase nueva:** sumala a `CLASSES` en `config.js`, su habilidad en `Sim.skill()` y su
   modelo en `addClassGear()`.
+- **Un monstruo nuevo:** sumalo a `WORLD.MOBS` en `world.js` (y a la lista `mobs` de una zona). Si necesita
+  un modelo nuevo, agregalo en `RenderWorld.makeMob()`.
+- **Una zona nueva:** sumala a `WORLD.ZONES` (radio, niveles, textura, monstruos y jefe).
 - **Un potenciador nuevo:** sumalo a `POWERUPS` y su efecto en `Sim.applyPickup()`.
 - **Balance:** casi todo se ajusta cambiando números en `CONFIG` (`config.js`).
 

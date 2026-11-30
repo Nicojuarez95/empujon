@@ -28,7 +28,9 @@ const Sfx = {
     const [ty, x, y, extra] = f;
     const d = me ? Math.hypot(x - me.x, y - me.y) : 0;
     const vol = Math.max(0, 1 - d / 1000);
-    const name = { 0: 'quake', 1: 'shadow', 2: 'hit', 4: 'pickup' + (extra | 0), 5: 'dash', 7: ['fire', 'arrow', 'axe'][extra | 0], 8: 'fall', 9: 'flap' }[ty];
+    const name = { 0: 'quake', 1: 'shadow', 2: 'hit', 4: 'pickup' + (extra | 0), 5: 'dash', 7: ['fire', 'arrow', 'axe'][extra | 0], 8: 'fall', 9: 'flap',
+                   10: 'warn', 11: 'hit', 12: 'hurt', 13: 'mobdie' }[ty];
+    if (ty === 11) return this.play(name, vol * 0.5);
     if (name) this.play(name, vol);
   },
 
@@ -86,6 +88,17 @@ const Sfx = {
     this.tone(c, t, { f: 700, to: 90, type: 'triangle', dur: 0.8, vol: 0.2 * v });
     this.noise(c, t + 0.6, { dur: 0.7, vol: 0.22 * v, type: 'highpass', f: 2500, attack: 0.05 }); // chisporroteo de la lava
   },
+
+  // ---------- Monstruos ----------
+  hurt(c, t, v)   {
+    this.tone(c, t, { f: 160, to: 60, type: 'sawtooth', dur: 0.22, vol: 0.18 * v });
+    this.noise(c, t, { dur: 0.15, vol: 0.25 * v, type: 'lowpass', f: 900 });
+  },
+  mobdie(c, t, v) {
+    this.tone(c, t, { f: 420, to: 70, type: 'triangle', dur: 0.45, vol: 0.18 * v });
+    this.noise(c, t + 0.05, { dur: 0.4, vol: 0.15 * v, f: 700, to: 200, q: 0.7 });
+  },
+  warn(c, t, v)   { for (let k = 0; k < 3; k++) this.tone(c, t + k * 0.3, { f: 300 + k * 120, type: 'square', dur: 0.2, vol: 0.1 * v }); },
 
   // ---------- Potenciadores ----------
   pickup0(c, t, v) { this.notes(c, t, [880, 1175, 1568, 2093], { step: 0.05, vol: 0.14 * v }); },             // ⚡ velocidad

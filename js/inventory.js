@@ -52,14 +52,32 @@ const Inventory = {
   },
 
   // ---------- Botín al terminar la ronda ----------
-  onXp(n, why) {
+  onXp(n, why, extra = {}) {
     this.addGold(Math.floor(n / 2));
+    if (why === 'kill' || why === 'boss') this.pveLoot(extra.zone | 0, why === 'boss');
     if (why === 'ko') this.roundKos++;
     if (why === 'win') this.roundWon = true;
     if (why === 'round') {          // llega primero; esperamos un toque por si también ganaste
       clearTimeout(this.roundTimer);
       this.roundTimer = setTimeout(() => this.loot(), 600);
     }
+  },
+  // Botín de monstruos: 10% (+2% por zona); los jefes siempre sueltan algo bueno
+  async pveLoot(zone, boss) {
+    if (!boss && Math.random() > 0.1 + 0.02 * zone) return;
+    let item = null, soldFull = 0;
+    if (this.remote) {
+      try { const d = await Account.api('items', { action: 'pveloot', zone, boss }); item = d.item; soldFull = d.soldFull || 0; this.fromServer(d.items, d.gold); }
+      catch (_) { return; }
+    } else {
+      item = ItemsCore.roll(0.15 * zone + (boss ? 1.5 : 0));
+      if (this.items.length >= ItemsCore.MAX_ITEMS) { soldFull = ItemsCore.sellValue(item); this.gold += soldFull; }
+      else this.items.push({ ...item, id: this.nextId++, e: false });
+      this.saveLocal(); this.refresh();
+    }
+    if (!item) return;
+    UI.toast(`🎁 ${boss ? '¡Botín de jefe!' : '¡Botín!'} ${ItemsCore.emoji(item)} ${ItemsCore.name(item)}` + (soldFull ? ` (inventario lleno: +${soldFull} 🪙)` : ''), 'buff', ItemsCore.TIERS[item.t].color);
+    Sfx.play(item.t >= 2 ? 'win' : 'pickup3');
   },
   async loot() {
     const won = this.roundWon, kos = this.roundKos;

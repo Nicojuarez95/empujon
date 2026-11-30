@@ -16,7 +16,8 @@ const UI = {
     this.refreshMenu();
 
     // Botones
-    $('btnHost').onclick = () => Net.host();
+    $('btnHost').onclick = () => Net.host('arena');
+    $('btnAdv').onclick = () => Net.host('adventure');
     $('btnJoin').onclick = () => this.tryJoin();
     $('code').addEventListener('keydown', e => { if (e.key === 'Enter') this.tryJoin(); });
     $('btnStart').onclick = () => { Sim.startRound(); $('btnStart').blur(); };
@@ -112,12 +113,13 @@ const UI = {
 
   // ---------- Experiencia ----------
   xpBuf: 0, xpTimer: null,
-  gainXp(n, why) {
+  gainXp(n, why, extra = {}) {
     Account.record(n, why);
-    Inventory.onXp(n, why);
+    Inventory.onXp(n, why, extra);
     const up = Profile.addXp(n);
     if (why === 'ko') { this.toast(`💥 ¡KO! +${n} XP`, 'big'); Sfx.play('ko'); }
     else if (why === 'win') { this.toast(`🏆 ¡Ganaste! +${n} XP`, 'big'); Sfx.play('win'); }
+    else if (why === 'boss') { this.toast(`👑 ¡Derrotaste a ${extra.mob}! +${n} XP`, 'big'); Sfx.play('win'); }
     else {
       this.xpBuf += n;
       if (!this.xpTimer) this.xpTimer = setTimeout(() => { this.toast(`+${this.xpBuf} XP`); this.xpBuf = 0; this.xpTimer = null; }, 1200);
@@ -215,13 +217,18 @@ const UI = {
     const now = performance.now();
     const { me, follow } = Render.frame(now);
     const v = S.view;
-    Music.setMode(v.st === 'play' || v.st === 'countdown' ? 'battle' : 'menu');
+    const adv = v.mode === 'adventure';
+    if (adv) this.adventureHud(me);
+    else { $('hpbar').hidden = true; }
+    Music.setMode(adv ? (me && v.mobs.some(m => m[4] > 0 && m[6] !== 3 && Math.hypot(m[2] - me.x, m[3] - me.y) < 500) ? 'battle' : 'menu')
+                      : (v.st === 'play' || v.st === 'countdown' ? 'battle' : 'menu'));
     if (v.m !== this.lastMsg) {           // pitidos de la cuenta regresiva
       if (v.st === 'countdown' && /^[123]$/.test(v.m)) Sfx.play('beep');
       else if (v.st === 'play' && this.lastSt === 'countdown') Sfx.play('go');
       this.lastMsg = v.m; this.lastSt = v.st;
     }
-    $('msg').textContent = v.m || (v.st === 'play' && me && !me.a && follow ? '💀 Te caíste · mirando a ' + follow.n : '');
+    $('msg').textContent = v.m || (adv ? (me && !me.a ? `💀 Moriste · revivís en el pueblo en ${me.respawn}` : '')
+                                       : (v.st === 'play' && me && !me.a && follow ? '💀 Te caíste · mirando a ' + follow.n : ''));
     if (me) {
       setCd($('dashBtn'), me.d, 'rgba(255,122,61,.92)');
       setCd($('skillBtn'), me.k, '#5b3fd1');
@@ -243,7 +250,7 @@ const UI = {
       const chip = document.createElement('div'); chip.className = 'chip';
       const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.c;
       const cl = CLASSES[p.cl] ? CLASSES[p.cl].e + ' ' : '';
-      chip.append(dot, document.createTextNode(cl + p.n + ' · ' + p.s + (p.a ? '' : ' 💀')));
+      chip.append(dot, document.createTextNode(cl + p.n + (S.view.mode === 'adventure' ? ` · Nv${p.lv}` : ' · ' + p.s) + (p.a ? '' : ' 💀')));
       b.append(chip);
     }
   },
@@ -251,9 +258,44 @@ const UI = {
     const f = $('feed'); const txt = S.view.f.join('\n');
     if (f.dataset.t !== txt) { f.dataset.t = txt; f.textContent = ''; for (const line of S.view.f) { const d = document.createElement('div'); d.textContent = line; f.append(d); } }
   },
+  // ---------- Aventura ----------
+  zoneNow: -1,
+  adventureHud(me) {
+    $('btnStart').hidden = true;
+    if (!me) return;
+    $('hpbar').hidden = false;
+    $('hpfill').style.width = me.hpPct + '%';
+    $('hptext').textContent = `❤️ ${me.hp} / ${me.maxHp}`;
+    const zi = WORLD.zoneIndex(me.x, me.y);
+    if (zi !== this.zoneNow) {
+      this.zoneNow = zi;
+      const Z = WORLD.ZONES[zi], b = $('zoneban'), lv = me.lv || 1;
+      b.innerHTML = '';
+      b.append(`${Z.e} ${Z.n}`);
+      const sm = document.createElement('small');
+      sm.textContent = Z.safe ? 'Zona segura · te curás rápido' : `Monstruos Nv ${Z.lv[0]}–${Z.lv[1]}` + (lv < Z.lv[0] - 1 ? ' · ⚠️ ¡Peligroso para tu nivel!' : '');
+      b.append(sm);
+      b.hidden = true; void b.offsetWidth; b.hidden = false;
+      clearTimeout(this.zoneT); this.zoneT = setTimeout(() => { b.hidden = true; }, 3300);
+    }
+  },
+  drawMiniWorld(g, Sz) {
+    const c = Sz / 2, k = (Sz / 2 - 4) / WORLD.R;
+    const cols = ['#8f8a94', '#3f8f3a', '#4a5a33', '#d9b46a', '#3a2a2a'];
+    for (let i = WORLD.ZONES.length - 1; i >= 0; i--) { g.beginPath(); g.arc(c, c, WORLD.ZONES[i].r1 * k, 0, 7); g.fillStyle = cols[i]; g.fill(); }
+    for (const b of S.view.bosses) { g.font = '18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = b[2] ? 1 : 0.35; g.fillText('💀', c + b[0] * k, c + b[1] * k); g.globalAlpha = 1; }
+    g.fillStyle = '#ff3030';
+    for (const m of S.view.mobs) if (m[6] !== 3) g.fillRect(c + m[2] * k - 2, c + m[3] * k - 2, 4, 4);
+    for (const p of S.view.p) {
+      if (!p.a) continue;
+      g.beginPath(); g.arc(c + p.x * k, c + p.y * k, p.i === S.myId ? 7 : 5, 0, 7); g.fillStyle = p.c; g.fill();
+      if (p.i === S.myId) { g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+    }
+  },
   drawMini() {
     const mini = $('mini'), g = mini.getContext('2d'), Sz = mini.width, c = Sz / 2, k = (Sz / 2 - 6) / CONFIG.MAXR;
     g.clearRect(0, 0, Sz, Sz);
+    if (S.view.mode === 'adventure') return this.drawMiniWorld(g, Sz);
     g.beginPath(); g.arc(c, c, Sz / 2 - 2, 0, 7); g.fillStyle = 'rgba(180,50,0,.75)'; g.fill();
     g.beginPath(); g.arc(c, c, S.view.r * k, 0, 7); g.fillStyle = 'rgba(75,69,98,.95)'; g.fill();
     g.lineWidth = 3; g.strokeStyle = '#ffd27a'; g.stroke();

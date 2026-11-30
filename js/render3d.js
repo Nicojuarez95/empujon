@@ -27,7 +27,10 @@ const Render = {
         g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
       }
     }, 40);
-    const lava = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshBasicMaterial({ map: this.lavaTex }));
+    const lavaTexBig = this.lavaTex.clone(); lavaTexBig.repeat.set(160, 160); lavaTexBig.needsUpdate = true; this.lavaTexBig = lavaTexBig;
+    const lava = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshBasicMaterial({ map: lavaTexBig }));
+    // Todo lo de la Arena va en un grupo, para ocultarlo en el modo Aventura
+    const arena = this.arenaGroup = new THREE.Group(); scene.add(arena);
     lava.rotation.x = -Math.PI / 2; lava.position.y = -8; scene.add(lava);
 
     // Plataforma de baldosas
@@ -38,18 +41,18 @@ const Render = {
       g.lineWidth = 3; g.beginPath(); g.moveTo(s / 2, 0); g.lineTo(s / 2, s / 2); g.moveTo(0, s / 2); g.lineTo(s, s / 2); g.moveTo(s / 4, s / 2); g.lineTo(s / 4, s); g.stroke();
     }, Math.round(MAXR / 40));
     const platform = new THREE.Mesh(new THREE.CircleGeometry(MAXR, 128), new THREE.MeshLambertMaterial({ map: tileTex }));
-    platform.rotation.x = -Math.PI / 2; scene.add(platform);
+    platform.rotation.x = -Math.PI / 2; arena.add(platform);
     const side = new THREE.Mesh(new THREE.CylinderGeometry(MAXR, MAXR * 0.96, 40, 128, 1, true), new THREE.MeshLambertMaterial({ color: '#2d2638' }));
-    side.position.y = -20; scene.add(side);
+    side.position.y = -20; arena.add(side);
     for (const rad of [80, MAXR * 0.5]) {
       const mark = new THREE.Mesh(new THREE.RingGeometry(rad - 8, rad, 64), new THREE.MeshBasicMaterial({ color: '#6b5f8a' }));
-      mark.rotation.x = -Math.PI / 2; mark.position.y = 0.3; scene.add(mark);
+      mark.rotation.x = -Math.PI / 2; mark.position.y = 0.3; arena.add(mark);
     }
     // La lava que va comiendo la plataforma
     this.lavaCover = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: this.lavaTex }));
-    this.lavaCover.rotation.x = -Math.PI / 2; this.lavaCover.position.y = 0.6; scene.add(this.lavaCover);
+    this.lavaCover.rotation.x = -Math.PI / 2; this.lavaCover.position.y = 0.6; arena.add(this.lavaCover);
     this.rim = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffd27a' }));
-    this.rim.rotation.x = -Math.PI / 2; this.rim.position.y = 0.8; scene.add(this.rim);
+    this.rim.rotation.x = -Math.PI / 2; this.rim.position.y = 0.8; arena.add(this.rim);
     this.ringR = -1;
     // Rocas de decoración
     const rockMat = new THREE.MeshLambertMaterial({ color: '#2a1f22' });
@@ -57,7 +60,7 @@ const Render = {
       const a = Math.random() * Math.PI * 2, d = MAXR + 180 + Math.random() * 1100, s = 20 + Math.random() * 70;
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockMat);
       rock.position.set(Math.cos(a) * d, -8 + s * 0.3, Math.sin(a) * d); rock.rotation.set(Math.random(), Math.random(), 0);
-      scene.add(rock);
+      arena.add(rock);
     }
 
     // Textura de brillo (degradado radial) para los objetos que brillan
@@ -69,7 +72,7 @@ const Render = {
     this.pmeshes = {};
     this.shadowGeo = new THREE.CircleGeometry(PR, 24);
     this.shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35 });
-    this.shotPools = [[], [], []];
+    this.shotPools = [[], [], [], [], []];
     this.pickPool = [];
     this.effects = [];
     this.camPos = new THREE.Vector3(0, 700, 600); this.camLook = new THREE.Vector3();
@@ -197,6 +200,12 @@ const Render = {
     } else if (ty === 1) {
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 34, 6), mat('#f1e3c0')); shaft.rotation.x = Math.PI / 2; g.add(shaft);
       const tip = new THREE.Mesh(new THREE.ConeGeometry(3.5, 8, 6), mat('#cfd3d8')); tip.rotation.x = Math.PI / 2; tip.position.z = 20; g.add(tip);
+    } else if (ty === 3) {     // flecha de hueso (monstruos)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 30, 6), mat('#e8e2d0')); shaft.rotation.x = Math.PI / 2; g.add(shaft);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(4, 9, 6), new THREE.MeshBasicMaterial({ color: '#7b2cbf' })); tip.rotation.x = Math.PI / 2; tip.position.z = 18; g.add(tip);
+    } else if (ty === 4) {     // bola de fuego oscura (monstruos)
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(12, 14, 10), new THREE.MeshBasicMaterial({ color: '#ff3d00' })));
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(21, 14, 10), new THREE.MeshBasicMaterial({ color: '#5a0000', transparent: true, opacity: 0.45 })));
     } else {
       const spin = new THREE.Group();
       spin.add(new THREE.Mesh(new THREE.BoxGeometry(3, 3, 34), mat('#7a4a22')));
@@ -255,6 +264,22 @@ const Render = {
       const m = flat(add(new THREE.RingGeometry(0.6, 1, 32))); m.material.color.set('#ffffff');
       m.position.set(x - Math.sin(ang) * 20, 2, y - Math.cos(ang) * 20);
       parts = [m]; dur = 0.3; upd = u => { m.scale.setScalar(10 + 45 * u); m.material.opacity = 0.85 * (1 - u); };
+    } else if (ty === 10) {       // aviso de golpe de jefe: círculo rojo que se llena
+      const ring = flat(add(new THREE.RingGeometry(0.94, 1, 64))); ring.material.color.set('#ff2020'); ring.position.set(x, 2.5, y); ring.scale.setScalar(extra);
+      const fill = flat(add(new THREE.CircleGeometry(1, 64))); fill.material.color.set('#ff2020'); fill.position.set(x, 2, y);
+      parts = [ring, fill]; dur = 1.2;
+      upd = u => { fill.scale.setScalar(extra * u); fill.material.opacity = 0.25 + 0.2 * u; ring.material.opacity = 0.9; };
+    } else if (ty === 11 || ty === 12) {   // números de daño (blanco: a monstruos; rojo: a vos)
+      const s = textSprite((ty === 12 ? '-' : '') + extra, ty === 12 ? 44 : 40, 0.5);
+      s.material.color.set(ty === 12 ? '#ff5050' : '#ffe38a');
+      const ox = (Math.random() - 0.5) * 30; s.position.set(x + ox, 70, y); this.scene.add(s);
+      parts = [s]; dur = 0.8;
+      upd = u => { s.position.y = 70 + 50 * u; s.material.opacity = 1 - u * u; };
+    } else if (ty === 13) {       // monstruo derrotado: nube que se expande
+      const m = add(new THREE.SphereGeometry(1, 14, 10)); m.material.color.set('#d9d0ff'); m.position.set(x, extra, y);
+      const r = flat(add(new THREE.RingGeometry(0.8, 1, 40))); r.material.color.set('#ffffff'); r.position.set(x, 2, y);
+      parts = [m, r]; dur = 0.6;
+      upd = u => { m.scale.setScalar(extra * (0.6 + 1.2 * u)); m.material.opacity = 0.7 * (1 - u); r.scale.setScalar(extra * (1 + 2 * u)); r.material.opacity = 1 - u; };
     } else {                      // estela de velocidad
       const m = flat(add(new THREE.CircleGeometry(1, 20))); m.material.color.set('#ffe14d'); m.position.set(x, 1.5, y);
       parts = [m]; dur = 0.4; upd = u => { m.scale.setScalar(CONFIG.PR * (1 - u * 0.6)); m.material.opacity = 0.5 * (1 - u); };
@@ -273,7 +298,9 @@ const Render = {
       this.camera.aspect = this.lastW / Math.max(1, this.lastH); this.camera.updateProjectionMatrix();
     }
     this.lavaTex.offset.x = now / 60000; this.lavaTex.offset.y = now / 90000;
-    this.updateRing(view.r);
+    this.lavaTexBig.offset.copy(this.lavaTex.offset);
+    const adv = view.mode === 'adventure';
+    if (adv) RenderWorld.show(this, now, dt); else { RenderWorld.hide(this); this.updateRing(view.r); }
 
     // Jugadores
     const seen = new Set();
@@ -338,7 +365,7 @@ const Render = {
     for (const id in this.pmeshes) if (!seen.has(id)) this.removePlayer(id);
 
     // Proyectiles (se extrapolan entre actualizaciones para que se vean fluidos)
-    const ex = Math.min(0.12, (now - S.viewTime) / 1000), used = [0, 0, 0];
+    const ex = Math.min(0.12, (now - S.viewTime) / 1000), used = [0, 0, 0, 0, 0];
     for (const s of view.s) {
       const pool = this.shotPools[s[2]]; if (!pool) continue;
       const g = pool[used[s[2]]] || (pool[used[s[2]]] = this.makeShot(s[2])); used[s[2]]++;

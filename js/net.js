@@ -43,19 +43,21 @@ const Net = {
     else { const c = Sim.conns[id]; if (c && c.open) c.send(msg); }
   },
   onPrivate(msg) {
-    if (msg.t === 'xp') UI.gainXp(msg.n, msg.why);
+    if (msg.t === 'xp') UI.gainXp(msg.n, msg.why, msg);
     else if (msg.t === 'buff') UI.buffToast(msg.ty);
   },
 
   // ---------- Crear sala (anfitrión) ----------
-  async host() {
+  async host(mode = 'arena') {
     Profile.save();
+    Sim.mode = mode;
     S.roomCode = randCode(); UI.status('Creando sala...');
     S.peer = await this.makePeer(CONFIG.PREFIX + S.roomCode);
     S.peer.on('open', id => {
       if (S.isHost) return; // reconexión: ya estaba jugando
       S.isHost = true; S.myId = id;
-      Sim.addPlayer(id, Profile.joinInfo()); Sim.placePlayers();
+      Sim.addPlayer(id, Profile.joinInfo());
+      if (mode === 'adventure') PvE.init(); else Sim.placePlayers();
       UI.enterGame(); Sim.start();
     });
     S.peer.on('connection', c => {
@@ -63,7 +65,7 @@ const Net = {
         if (d.t === 'join') {
           if (Sim.count() >= CONFIG.MAX_PLAYERS) { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); return; }
           Sim.conns[c.peer] = c; Sim.addPlayer(c.peer, d);
-          if (Sim.game.state === 'lobby') Sim.placePlayers();
+          if (Sim.mode === 'arena' && Sim.game.state === 'lobby') Sim.placePlayers();
           c.send({ t: 'welcome' });
         } else if (d.t === 'in') Sim.setInput(c.peer, d.k);
         else Sim.handleCtl(c.peer, d);
@@ -110,13 +112,14 @@ const Net = {
   // Arma lo que se dibuja a partir de los datos fijos (meta) y las posiciones (q)
   buildView(meta, q) {
     return {
-      st: meta.st, m: meta.m, f: meta.f || [], r: q.r, s: q.s || [], u: q.u || [],
+      mode: meta.mode || 'arena', st: meta.st, m: meta.m, f: meta.f || [], r: q.r, s: q.s || [], u: q.u || [], mobs: q.m || [], bosses: q.b || [],
       p: meta.p.map((m, k) => {
         const z = q.p[k] || [];
         return { i: m[0], n: m[1], c: m[2], s: m[3], cl: m[4], e: m[5], v: m[6], lv: m[7], back: m[8], hat: m[9], gear: m[10] || [],
                  x: z[0] || 0, y: z[1] || 0, a: z[2], f: (z[3] || 0) / 100, d: (z[4] || 0) / 100, k: (z[5] || 0) / 100,
                  qk: (z[6] || 0) / 100, ang: (z[7] || 0) / 100, fly: z[8], bm: z[9] || 0, fk: (z[10] || 0) / 100,
-                 bt: [z[11] || 0, z[12] || 0, z[13] || 0] }; // segundos que le quedan a ⚡ 💪 🛡️
+                 bt: [z[11] || 0, z[12] || 0, z[13] || 0], // segundos que le quedan a ⚡ 💪 🛡️
+                 hpPct: z[14] ?? 100, respawn: z[15] || 0, hp: z[16] || 0, maxHp: z[17] || 0 };
       }),
     };
   },
