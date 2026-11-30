@@ -16,6 +16,12 @@ Tirá a tus amigos a la lava: el último en pie gana.
 
 Todo es gratis: Vercel (hosting), PeerJS (conexión), metered.ca (TURN), three.js (3D).
 
+## Publicar cambios
+
+El repositorio está conectado a Vercel: cada cambio que se sube a la rama `main`
+se publica solo en https://empujon-juego.vercel.app (tarda menos de un minuto).
+No hace falta compilar nada: son archivos estáticos.
+
 ## Archivos
 
 | Archivo | Qué hace |
