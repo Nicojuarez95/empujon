@@ -98,13 +98,16 @@ const Render = {
     }
     const aura = new THREE.Mesh(new THREE.TorusGeometry(PR + 12, 2.5, 6, 32), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.8 }));
     aura.rotation.x = Math.PI / 2; aura.position.y = 20; aura.visible = false; g.add(aura);
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(36, 20, 14),
+      new THREE.MeshBasicMaterial({ color: '#9b8cff', transparent: true, opacity: 0.25, depthWrite: false }));
+    shield.position.y = 24; shield.visible = false; g.add(shield);
     this.scene.add(g);
-    return { g, body, sh, aura, wings, x: p.x, y: p.y, name: null, nameKey: '', emo: null, emoKey: -1,
-             key: [p.cl, p.c, p.back, p.hat].join('|'), lift: 0 };
+    return { g, body, torso, sh, aura, shield, wings, x: p.x, y: p.y, name: null, nameKey: '', emo: null, emoKey: -1,
+             buffSpr: null, buffKey: '', trailT: 0, key: [p.cl, p.c, p.back, p.hat].join('|'), lift: 0 };
   },
   removePlayer(id) {
     const m = this.pmeshes[id]; if (!m) return;
-    disposeSprite(m.name); disposeSprite(m.emo);
+    disposeSprite(m.name); disposeSprite(m.emo); disposeSprite(m.buffSpr);
     this.scene.remove(m.g);
     m.g.traverse(o => { if (o.geometry && o.geometry !== this.shadowGeo) o.geometry.dispose(); });
     delete this.pmeshes[id];
@@ -137,12 +140,43 @@ const Render = {
     g.userData = { beam, base, icon: null, ty: -1 };
     this.scene.add(g); return g;
   },
-  spawnFx(ty, x, y) {
-    let m;
-    if (ty === 0) { m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffe8a3', transparent: true, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, 3, y); }
-    else if (ty === 1) { m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: '#7b4dff', transparent: true })); m.position.set(x, 22, y); }
-    else { m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true })); m.position.set(x, 22, y); }
-    this.scene.add(m); this.effects.push({ ty, m, t: performance.now() });
+  // Efectos: 0 sísmico, 1 sombra, 2 impacto, 4 potenciador, 5 embestida, 6 estela de velocidad
+  spawnFx(ty, x, y, extra = 0) {
+    const add = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false })); this.scene.add(m); return m; };
+    const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
+    let parts, dur = 0.35, upd;
+    if (ty === 0) {
+      const m = flat(add(new THREE.RingGeometry(0.82, 1, 48))); m.material.color.set('#ffe8a3'); m.position.set(x, 3, y);
+      parts = [m]; dur = 0.45; upd = u => { m.scale.setScalar(20 + CONFIG.QUAKE.radius * 0.9 * u); m.material.opacity = 1 - u; };
+    } else if (ty === 1) {
+      const m = add(new THREE.SphereGeometry(1, 16, 12)); m.material.color.set('#7b4dff'); m.position.set(x, 22, y);
+      parts = [m]; upd = u => { m.scale.setScalar(26 * (1 - u) + 6); m.material.opacity = 1 - u; };
+    } else if (ty === 2) {
+      const m = add(new THREE.SphereGeometry(1, 12, 8)); m.material.color.set('#fff3b0'); m.position.set(x, 22, y);
+      parts = [m]; upd = u => { m.scale.setScalar(10 + 30 * u); m.material.opacity = 1 - u; };
+    } else if (ty === 4) {        // agarró un potenciador: anillo, columna de luz e ícono que sube
+      const P = POWERUPS[extra] || POWERUPS[0];
+      const ring = flat(add(new THREE.RingGeometry(0.8, 1, 48))); ring.material.color.set(P.color); ring.position.set(x, 2, y);
+      const col = add(new THREE.CylinderGeometry(1, 1, 1, 16, 1, true)); col.material.color.set(P.color); col.position.set(x, 0, y);
+      const icon = textSprite(P.e, 96, 0.6); icon.position.set(x, 40, y); this.scene.add(icon);
+      parts = [ring, col, icon]; dur = 0.9;
+      upd = u => {
+        ring.scale.setScalar(15 + 120 * u); ring.material.opacity = 1 - u;
+        const w = 28 * (1 - u) + 4, h = 240 * Math.min(1, u * 3);
+        col.scale.set(w, h, w); col.position.y = h / 2; col.material.opacity = 0.6 * (1 - u);
+        icon.position.y = 40 + 100 * u; icon.material.opacity = 1 - u * u;
+      };
+    } else if (ty === 5) {        // embestida: ráfaga detrás del jugador
+      const ang = extra / 100;
+      const m = flat(add(new THREE.RingGeometry(0.6, 1, 32))); m.material.color.set('#ffffff');
+      m.position.set(x - Math.sin(ang) * 20, 2, y - Math.cos(ang) * 20);
+      parts = [m]; dur = 0.3; upd = u => { m.scale.setScalar(10 + 45 * u); m.material.opacity = 0.85 * (1 - u); };
+    } else {                      // estela de velocidad
+      const m = flat(add(new THREE.CircleGeometry(1, 20))); m.material.color.set('#ffe14d'); m.position.set(x, 1.5, y);
+      parts = [m]; dur = 0.4; upd = u => { m.scale.setScalar(CONFIG.PR * (1 - u * 0.6)); m.material.opacity = 0.5 * (1 - u); };
+    }
+    upd(0);
+    this.effects.push({ parts, t: performance.now(), dur, upd });
   },
 
   // ---------- Dibujar un cuadro ----------
@@ -174,21 +208,36 @@ const Render = {
       const y = p.a ? m.lift + (p.fly ? Math.sin(now / 150) * 5 : 0) : -(1 - p.f) * 45;
       m.g.position.set(m.x, y, m.y);
       m.sh.position.y = 0.9 - y; m.sh.scale.setScalar(1 - Math.min(0.5, m.lift / 100));
-      m.body.scale.setScalar(Math.max(0.02, s));
       m.body.rotation.y = p.ang;
       if (m.wings) {
         const flap = p.fly ? Math.sin(now / 55) * 0.7 : Math.sin(now / 500) * 0.12;
         m.wings[0].rotation.y = 0.5 + flap; m.wings[1].rotation.y = -0.5 - flap;
       }
-      // Aura de potenciadores
-      const b = [0, 1, 3].find(k => p.bm & (1 << k));
-      m.aura.visible = b !== undefined && p.a;
-      if (m.aura.visible) { m.aura.material.color.set(POWERUPS[b].color); m.aura.rotation.z = now / 300; }
+      // Potenciadores: aura, brillo, escudo, estela e íconos sobre la cabeza
+      const bm = p.a ? p.bm : 0, speed = bm & 1, power = bm & 2, shield = bm & 8;
+      m.body.scale.setScalar(Math.max(0.02, s) * (power ? 1.2 : 1));
+      const first = speed ? 0 : power ? 1 : shield ? 3 : -1;
+      m.aura.visible = first >= 0;
+      if (m.aura.visible) {
+        m.aura.material.color.set(POWERUPS[first].color); m.aura.rotation.z = now / 200;
+        m.aura.scale.setScalar(1 + Math.sin(now / 120) * 0.15);
+      }
+      m.shield.visible = !!shield;
+      if (shield) { m.shield.material.opacity = 0.22 + Math.sin(now / 150) * 0.08; m.shield.scale.setScalar(1 + Math.sin(now / 200) * 0.05); }
+      m.torso.material.emissive.set(power ? '#ff2020' : speed ? '#b38f00' : '#000000');
+      m.torso.material.emissiveIntensity = power || speed ? 0.55 + Math.sin(now / 90) * 0.3 : 1;
+      if (speed && now - m.trailT > 55) { m.trailT = now; this.spawnFx(6, m.x, m.y); }
+      const buffKey = [0, 1, 3].filter(k => bm & (1 << k)).map(k => POWERUPS[k].e).join('');
+      if (buffKey !== m.buffKey) {
+        disposeSprite(m.buffSpr); m.buffSpr = null; m.buffKey = buffKey;
+        if (buffKey) { m.buffSpr = textSprite(buffKey, 56, 0.45); m.g.add(m.buffSpr); }
+      }
+      if (m.buffSpr) m.buffSpr.position.y = 110 + Math.sin(now / 200) * 4;
       const nameKey = `Nv${p.lv || 1} ${p.n}` + (p.v ? ' 🎙️' : '');
       if (nameKey !== m.nameKey) { disposeSprite(m.name); m.name = textSprite(nameKey, 40, 0.45); m.name.position.y = 86; m.g.add(m.name); m.nameKey = nameKey; }
       if (p.e !== m.emoKey) {
         disposeSprite(m.emo); m.emo = null; m.emoKey = p.e;
-        if (p.e >= 0) { m.emo = textSprite(EMOTES[p.e], 72, 0.5); m.emo.position.y = 122; m.g.add(m.emo); }
+        if (p.e >= 0) { m.emo = textSprite(EMOTES[p.e], 72, 0.5); m.emo.position.y = 142; m.g.add(m.emo); }
       }
       if (p.i === S.myId) me = p;
       if (p.a && !follow) follow = p;
@@ -221,12 +270,17 @@ const Render = {
     for (let k = view.u.length; k < this.pickPool.length; k++) this.pickPool[k].visible = false;
 
     // Efectos
-    while (S.newFx.length) { const f = S.newFx.shift(); this.spawnFx(f[0], f[1], f[2]); }
+    while (S.newFx.length) { const f = S.newFx.shift(); this.spawnFx(f[0], f[1], f[2], f[3]); }
     for (let k = this.effects.length - 1; k >= 0; k--) {
-      const ef = this.effects[k], dur = ef.ty === 0 ? 0.45 : 0.35, u = (now - ef.t) / 1000 / dur;
-      if (u >= 1) { this.scene.remove(ef.m); ef.m.geometry.dispose(); ef.m.material.dispose(); this.effects.splice(k, 1); continue; }
-      ef.m.material.opacity = 1 - u;
-      ef.m.scale.setScalar(ef.ty === 0 ? 20 + CONFIG.QUAKE.radius * 0.9 * u : ef.ty === 1 ? 26 * (1 - u) + 6 : 10 + 30 * u);
+      const ef = this.effects[k], u = (now - ef.t) / 1000 / ef.dur;
+      if (u >= 1) {
+        for (const m of ef.parts) {
+          this.scene.remove(m);
+          if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } else { m.geometry.dispose(); m.material.dispose(); }
+        }
+        this.effects.splice(k, 1); continue;
+      }
+      ef.upd(u);
     }
 
     // Cámara: te sigue a vos (o a alguien vivo si te caíste)

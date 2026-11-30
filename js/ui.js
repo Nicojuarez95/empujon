@@ -142,8 +142,20 @@ const UI = {
       });
     } catch (e) { panel.textContent = '⚠️ ' + e.message; }
   },
-  toast(text, kind = '') {
+  buffToast(ty) {
+    const P = POWERUPS[ty];
+    this.toast(`${P.e} ¡${P.n}!` + (P.dur ? ` ${P.dur} s` : ' Todo recargado'), 'buff', P.color);
+    this.flash(P.color);
+    if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+  },
+  flash(color) {
+    const f = $('flash');
+    f.style.boxShadow = `inset 0 0 90px 30px ${color}`;
+    f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  },
+  toast(text, kind = '', color) {
     const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;
+    if (color) t.style.background = color;
     $('toasts').append(t);
     setTimeout(() => t.remove(), kind === 'level' ? 4500 : 2200);
   },
@@ -151,6 +163,7 @@ const UI = {
   // ---------- Partida ----------
   enterGame() {
     $('menu').hidden = true; $('game').hidden = false;
+    window.scrollTo(0, 0); // el menú es largo: volver arriba para que se vea la barra
     $('roomInfo').innerHTML = 'Sala: <b>' + S.roomCode + '</b>';
     $('btnStart').hidden = !S.isHost;
     document.body.classList.add('playing');
@@ -175,6 +188,12 @@ const UI = {
       setCd($('quakeBtn'), me.qk, '#c0392b');
       setCd($('flyBtn'), me.fk, '#2a9d8f');
     }
+    // Tus potenciadores activos: cartel con el tiempo y borde de la pantalla del color
+    const parts = []; let glow = '';
+    if (me && me.a) [0, 1, 3].forEach((k, j) => { if (me.bt[j] > 0) { parts.push(`${POWERUPS[k].e} ${me.bt[j]}s`); glow = glow || POWERUPS[k].color; } });
+    const bt = parts.join('   '), bb = $('buffs');
+    if (bb.dataset.t !== bt) { bb.dataset.t = bt; bb.textContent = bt; bb.hidden = !bt; }
+    $('glow').style.boxShadow = glow ? `inset 0 0 ${45 + Math.sin(now / 140) * 15}px ${10 + Math.sin(now / 140) * 4}px ${glow}` : 'none';
     if (++this.frameN % 6 === 0) this.drawMini();
     if (this.frameN % 15 === 0) { this.updateBoard(); this.updateFeed(); }
   },

@@ -70,7 +70,8 @@ const Sim = {
   award(id, n, why) { if (this.players[id]) Net.sendTo(id, { t: 'xp', n, why }); },
   hit(q, byId) { q.hitBy = byId; q.hitT = this.game.t; },
   feed(txt) { this.game.feed.push({ txt, t: 4 }); if (this.game.feed.length > 4) this.game.feed.shift(); },
-  addFx(ty, x, y) { this.pendingFx.push([ty, Math.round(x), Math.round(y)]); S.newFx.push([ty, x, y]); },
+  // Efectos visuales: 0 sísmico, 1 sombra, 2 impacto, 4 potenciador (extra = cuál), 5 embestida (extra = dirección)
+  addFx(ty, x, y, extra = 0) { const f = [ty, Math.round(x), Math.round(y), extra]; this.pendingFx.push(f); S.newFx.push(f); },
 
   shoot(p, ty) {
     const D = SHOTS[ty];
@@ -151,6 +152,7 @@ const Sim = {
         p.vx += ax * acc * dt; p.vy += ay * acc * dt;
         if ((i.dash || 0) !== (p.last.dash || 0) && p.cd <= 0) {
           p.vx += p.fx * CONFIG.DASH.power; p.vy += p.fy * CONFIG.DASH.power; p.cd = CONFIG.DASH.cd * cdr;
+          this.addFx(5, p.x, p.y, Math.round(Math.atan2(p.fx, p.fy) * 100));
         }
         if ((i.sk || 0) !== (p.last.sk || 0) && p.kcd <= 0) this.skill(p);
         if ((i.sq || 0) !== (p.last.sq || 0) && p.qcd <= 0) this.quake(p, ps);
@@ -167,7 +169,8 @@ const Sim = {
       for (let k = this.pickups.length - 1; k >= 0; k--) {
         const u = this.pickups[k];
         if (Math.hypot(u.x - p.x, u.y - p.y) < CONFIG.PICKUP.radius) {
-          this.applyPickup(p, u.ty); this.pickups.splice(k, 1); this.addFx(2, u.x, u.y); this.award(p.id, XP.pickup);
+          this.applyPickup(p, u.ty); this.pickups.splice(k, 1); this.addFx(4, p.x, p.y, u.ty);
+          this.award(p.id, XP.pickup); Net.sendTo(p.id, { t: 'buff', ty: u.ty });
         }
       }
     }
@@ -245,7 +248,8 @@ const Sim = {
         let bm = 0; for (let b = 0; b < 4; b++) if (p.buff[b] > 0) bm |= 1 << b;
         return [Math.round(p.x), Math.round(p.y), p.alive ? 1 : 0, Math.round(p.fall * 100),
                 pct(p.cd, CONFIG.DASH.cd * cdr), pct(p.kcd, CLASSES[p.cls].cd * cdr), pct(p.qcd, CONFIG.QUAKE.cd * cdr),
-                Math.round(Math.atan2(p.fx, p.fy) * 100), p.fly > 0 ? 1 : 0, bm, pct(p.fcd, CONFIG.FLY_CD * cdr)];
+                Math.round(Math.atan2(p.fx, p.fy) * 100), p.fly > 0 ? 1 : 0, bm, pct(p.fcd, CONFIG.FLY_CD * cdr),
+                Math.ceil(p.buff[0]), Math.ceil(p.buff[1]), Math.ceil(p.buff[3])];
       }),
       s: this.shots.map(s => [Math.round(s.x), Math.round(s.y), s.ty, Math.round(s.vx), Math.round(s.vy)]),
       u: this.pickups.map(u => [Math.round(u.x), Math.round(u.y), u.ty]),
