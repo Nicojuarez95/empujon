@@ -5,17 +5,17 @@
 // =====================================================================
 
 const WORLD = {
-  R: 4000,                 // radio del mundo (afuera hay lava)
+  R: 6000,                 // radio del mundo (afuera hay lava)
   TOWN_R: 360,             // pueblo: zona segura que cura
   VIEW: 1700,              // distancia a la que te llegan monstruos por la red
   SEED: 20261130,
 
   ZONES: [
     { id: 'town',    n: 'Pueblo',   e: '🏘️', r0: 0,    r1: 360,  lv: [0, 0],   tex: 'cobble', safe: true },
-    { id: 'forest',  n: 'Bosque',   e: '🌲', r0: 360,  r1: 1300, lv: [1, 5],   tex: 'grass',    mobs: ['slime', 'wolf'],          count: 22, boss: 'slimeKing' },
-    { id: 'swamp',   n: 'Pantano',  e: '🍄', r0: 1300, r1: 2300, lv: [6, 10],  tex: 'swamp',    mobs: ['spider', 'skeleton'],     count: 20, boss: 'boneLord' },
-    { id: 'desert',  n: 'Desierto', e: '🏜️', r0: 2300, r1: 3200, lv: [11, 15], tex: 'sand',     mobs: ['scorpion', 'sandGolem'],  count: 18, boss: 'bigScorpion' },
-    { id: 'volcano', n: 'Volcán',   e: '🌋', r0: 3200, r1: 4000, lv: [16, 20], tex: 'volcanic', mobs: ['demon', 'lavaGolem'],     count: 16, boss: 'lavaDragon' },
+    { id: 'forest',  n: 'Bosque',   e: '🌲', r0: 360,  r1: 1800, lv: [1, 5],   tex: 'grass',    mobs: ['slime', 'wolf'],          count: 40, boss: 'slimeKing' },
+    { id: 'swamp',   n: 'Pantano',  e: '🍄', r0: 1800, r1: 3200, lv: [6, 10],  tex: 'swamp',    mobs: ['spider', 'skeleton'],     count: 40, boss: 'boneLord' },
+    { id: 'desert',  n: 'Desierto', e: '🏜️', r0: 3200, r1: 4600, lv: [11, 15], tex: 'sand',     mobs: ['scorpion', 'sandGolem'],  count: 38, boss: 'bigScorpion' },
+    { id: 'volcano', n: 'Volcán',   e: '🌋', r0: 4600, r1: 6000, lv: [16, 20], tex: 'volcanic', mobs: ['demon', 'lavaGolem'],     count: 36, boss: 'lavaDragon' },
   ],
 
   // hp/dmg/xp son multiplicadores sobre la fórmula base por nivel
@@ -87,10 +87,10 @@ const WORLD = {
         list.push({ x, y, s, rot });
       }
     };
-    scatter(D.tree, 1, 160, [0.8, 1.5]); scatter(D.pine, 1, 120, [0.9, 1.7]); scatter(D.rock, 1, 40, [0.5, 1.1]);
-    scatter(D.dead, 2, 120, [0.8, 1.4]); scatter(D.mush, 2, 140, [0.6, 1.8]); scatter(D.rock, 2, 40, [0.6, 1.2]);
-    scatter(D.cactus, 3, 140, [0.7, 1.5]); scatter(D.rock, 3, 90, [0.7, 1.8]); scatter(D.bones, 3, 50, [0.8, 1.3]);
-    scatter(D.rock, 4, 120, [0.8, 2.2]); scatter(D.lavapool, 4, 50, [0.8, 1.8]); scatter(D.dead, 4, 40, [0.8, 1.2]);
+    scatter(D.tree, 1, 320, [0.8, 1.5]); scatter(D.pine, 1, 240, [0.9, 1.7]); scatter(D.rock, 1, 80, [0.5, 1.1]);
+    scatter(D.dead, 2, 240, [0.8, 1.4]); scatter(D.mush, 2, 280, [0.6, 1.8]); scatter(D.rock, 2, 80, [0.6, 1.2]);
+    scatter(D.cactus, 3, 280, [0.7, 1.5]); scatter(D.rock, 3, 180, [0.7, 1.8]); scatter(D.bones, 3, 100, [0.8, 1.3]);
+    scatter(D.rock, 4, 240, [0.8, 2.2]); scatter(D.lavapool, 4, 100, [0.8, 1.8]); scatter(D.dead, 4, 80, [0.8, 1.2]);
     for (let k = 0; k < 9; k++) {           // casas del pueblo, en círculo alrededor de la plaza
       const a = k / 9 * Math.PI * 2 + 0.3, d = 230;
       D.house.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, s: 0.9 + r() * 0.3, rot: -a + Math.PI / 2 });
@@ -104,9 +104,11 @@ WORLD.MOB_IDS = Object.keys(WORLD.MOBS);
 WORLD.NPCS = [
   { id: 'shop',    n: 'Mercader',            e: '🛒', x: -85, y: 60,   act: 'Tienda' },
   { id: 'quests',  n: 'Capitán',             e: '📜', x: 85,  y: 60,   act: 'Misiones' },
-  { id: 'portal',  n: 'Portal de mazmorras', e: '🌀', x: 0,   y: -105, act: 'Mazmorras' },
+  { id: 'portal',  n: 'Portal', e: '🌀', x: 0,   y: -105, act: 'Portal: viajar y mazmorras' },
 ];
 WORLD.NPC_RANGE = 90;
+// Viaje rápido: el Portal te lleva a la entrada de cada zona (si tenés el nivel)
+WORLD.travelSpot = zi => { const Z = WORLD.ZONES[zi], a = (zi * 90 + 225) * Math.PI / 180, d = Z.r0 + 160; return { x: Math.cos(a) * d, y: Math.sin(a) * d }; };
 WORLD.inDungeon = x => x > 15000;
 
 // Mazmorras: 3 salas en fila (oleada, élites, jefe), lejos del mundo

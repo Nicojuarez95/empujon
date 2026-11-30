@@ -151,7 +151,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     <nav class="toc" aria-label="Secciones">
       <a href="#basico">Lo básico</a><a href="#clases">Clases</a><a href="#niveles">Niveles</a><a href="#objetos">Objetos</a>
       <a href="#arena">Arena</a><a href="#aventura">Aventura</a><a href="#pueblo">Pueblo</a><a href="#mazmorras">Mazmorras</a>
-      <a href="#comercio">Comercio</a><a href="#controles">Controles</a>
+      <a href="#grupo">Grupo</a><a href="#comercio">Comercio</a><a href="#controles">Controles</a>
     </nav>
   </div>
 </header>
@@ -182,16 +182,16 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
   <p>Todas tienen <b>💨 Embestir</b> y <b>💥 Sísmico</b>, más una habilidad propia. Con alas equipadas se suma <b>🪽 Volar</b>.</p>
   <div class="tbl">
     <table>
-      <thead><tr><th>Clase</th><th>Estilo</th><th>Habilidad propia</th><th>Definitiva (Nv 5)</th></tr></thead>
+      <thead><tr><th>Clase</th><th>Estilo</th><th>Habilidad propia</th><th>Mejora (Nv 3)</th><th>Definitiva (Nv 5)</th></tr></thead>
       <tbody>
-        <tr><td>🛡️ Guerrero</td><td>Pesado, aguanta empujones</td><td>Hachazo: tira un hacha giratoria</td><td>Torbellino: gira y arrastra a todos</td></tr>
-        <tr><td>🔥 Mago</td><td>Liviano, pega de lejos</td><td>Bola de fuego</td><td>Meteoro: cae del cielo en una zona</td></tr>
-        <tr><td>🗡️ Pícaro</td><td>El más rápido</td><td>Paso sombrío: se teletransporta hacia adelante</td><td>Frenesí: velocidad y empuje al máximo</td></tr>
-        <tr><td>🏹 Arquero</td><td>Distancia y control</td><td>Flecha que empuja lejos</td><td>Lluvia de flechas en abanico</td></tr>
+        <tr><td>🛡️ Guerrero</td><td>Pesado, aguanta empujones</td><td>Hachazo: tira un hacha giratoria</td><td>💖 Vida Interior: +30% vida y +10% daño</td><td>Torbellino: gira y arrastra a todos</td></tr>
+        <tr><td>🔥 Mago</td><td>Liviano, pega de lejos</td><td>Bola de fuego</td><td>🔮 Barrera de Alma: 40% menos daño</td><td>Meteoro: cae del cielo en una zona</td></tr>
+        <tr><td>🗡️ Pícaro</td><td>El más rápido</td><td>Paso sombrío: se teletransporta hacia adelante</td><td>👟 Pies Ligeros: +25% velocidad y menos recarga</td><td>Frenesí: velocidad y empuje al máximo</td></tr>
+        <tr><td>🏹 Arquero</td><td>Distancia y control</td><td>Flecha que empuja lejos</td><td>🍃 Bendición Élfica: +30% daño y cura de a poco</td><td>Lluvia de flechas en abanico</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="muted">En el nivel 10 la habilidad propia se mejora. En el nivel 15 la definitiva se hace más grande y recarga más rápido.</p>
+  <p class="muted">La mejora dura 30 segundos y también se la da a tu grupo si está cerca. En el nivel 10 la habilidad propia se mejora. En el nivel 15 la definitiva se hace más grande y recarga más rápido.</p>
 </section>
 
 <section id="niveles">
@@ -253,7 +253,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
 
 <section id="aventura">
   <h2>🌍 Modo Aventura</h2>
-  <p>Mundo abierto en 3D con texturas por zona. Cuanto más te alejás del pueblo, más fuertes son los monstruos.</p>
+  <p>Mundo abierto en 3D, enorme, con texturas por zona. Cuanto más te alejás del pueblo, más fuertes son los monstruos. Desde el Portal del pueblo podés viajar directo a la entrada de cada zona, y con ☰ → Volver al pueblo regresás.</p>
   <div class="tbl">
     <table class="zone">
       <thead><tr><th>Zona</th><th>Niveles</th><th>Monstruos</th><th>Jefe</th></tr></thead>
@@ -271,7 +271,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     <li>Los jefes marcan un <b>círculo rojo</b> antes de un golpe fuerte (salí de ahí) y tiran ráfagas de proyectiles.</li>
     <li>Barra de vida y números de daño. Si morís, reaparecés en el pueblo.</li>
     <li>Cartel al entrar a cada zona y minimapa del mundo.</li>
-    <li>La experiencia se comparte con los compañeros cercanos.</li>
+    <li>También aparecen potenciadores (⚡💪🔄🛡️) cerca tuyo mientras explorás.</li>
   </ul>
 </section>
 
@@ -288,19 +288,31 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     </div>
     <div class="card">
       <h3>🌀 Portal</h3>
-      <p>Lleva a las mazmorras: Cripta Olvidada (Nv 5+), Fortaleza del Desierto (Nv 12+) y Abismo de Fuego (Nv 18+).</p>
+      <p>Viaje rápido a cada zona y entrada a las mazmorras: Cripta Olvidada (Nv 5+), Fortaleza del Desierto (Nv 12+) y Abismo de Fuego (Nv 18+).</p>
     </div>
   </div>
 </section>
 
 <section id="mazmorras">
   <h2>🌀 Mazmorras</h2>
-  <p>Tres salas flotantes en orden: primero una oleada de monstruos, después enemigos de élite y al final el jefe. La puerta a la siguiente sala se abre cuando limpian la actual.</p>
+  <p>Tres salas flotantes en orden: primero una oleada de monstruos, después enemigos de élite y al final el jefe. Al entrar a cada sala los monstruos tardan 3 segundos en despertar, así se preparan. La puerta a la siguiente sala se abre cuando limpian la actual.</p>
   <ul>
     <li>El jefe se hace más fuerte cuantos más jugadores entren.</li>
     <li>Todos los que participan reciben recompensa.</li>
     <li>Al terminar aparece un portal para volver al pueblo.</li>
   </ul>
+</section>
+
+<section id="grupo">
+  <h2>👥 Grupo</h2>
+  <p>En la Aventura, desde ☰ → <b>Grupo</b> invitás a otros jugadores de la sala (hasta 5 por grupo). Estando cerca, el grupo comparte:</p>
+  <ul>
+    <li>La experiencia de los monstruos que mata cualquiera del grupo.</li>
+    <li>El progreso de las misiones.</li>
+    <li>Los potenciadores que agarra cada uno.</li>
+    <li>Las mejoras de clase: el Guerrero le da vida a todos, el Mago la barrera, y así.</li>
+  </ul>
+  <p class="muted">Tus compañeros aparecen con 👥 y su barra de vida arriba a la izquierda, y con borde verde en el minimapa.</p>
 </section>
 
 <section id="comercio">
@@ -314,11 +326,11 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
   <div class="grid">
     <div class="card">
       <h3>Celular</h3>
-      <p>Joystick a la izquierda para moverte. A la derecha: Embestir, Sísmico, habilidad, Definitiva y Volar. Botón 🧪 para tomar poción y 🎤 para hablar.</p>
+      <p>Joystick a la izquierda para moverte. A la derecha: Embestir, Sísmico, habilidad, Mejora, Definitiva y Volar. Se puede jugar con el celu acostado: todo se acomoda para ver más. Botón 🧪 para tomar poción y 🎤 para hablar.</p>
     </div>
     <div class="card">
       <h3>Compu</h3>
-      <p><kbd>WASD</kbd> o flechas moverse · <kbd>Espacio</kbd> embestir · <kbd>Q</kbd> sísmico · <kbd>E</kbd> habilidad · <kbd>R</kbd> definitiva · <kbd>F</kbd> volar · <kbd>H</kbd> poción · <kbd>T</kbd> hablar · <kbd>1</kbd>–<kbd>8</kbd> emoticones · <kbd>Esc</kbd> menú</p>
+      <p><kbd>WASD</kbd> o flechas moverse · <kbd>Espacio</kbd> embestir · <kbd>Q</kbd> sísmico · <kbd>E</kbd> habilidad · <kbd>G</kbd> mejora · <kbd>R</kbd> definitiva · <kbd>F</kbd> volar · <kbd>H</kbd> poción · <kbd>T</kbd> hablar · <kbd>P</kbd> grupo · <kbd>1</kbd>–<kbd>8</kbd> emoticones · <kbd>Esc</kbd> menú</p>
     </div>
   </div>
 </section>

@@ -197,3 +197,53 @@ body.touch.playing #touch { display:block; }
 #quakeBtn { right:26px; bottom:136px; width:78px; height:78px; }
 #flyBtn { right:116px; bottom:154px; width:70px; height:70px; font-size:11px; }
 .tbtn.on { transform:scale(.9); filter:brightness(1.3); }
+
+/* ---------- Mejora de clase (buff) y grupo ---------- */
+#buffBtn { right:118px; bottom:238px; width:66px; height:66px; font-size:10px; }
+#buffBtn[hidden] { display:none; }
+body:not(.touch) #buffBtn, body:not(.touch) #ultBtn { display:none; }
+.cls small.sks2 { color:#ffd43b; font-weight:600; }
+.chip.mate { position:relative; padding-bottom:5px; outline:1px solid rgba(105,219,124,.6); }
+.chip .mhp { position:absolute; left:6px; bottom:1px; height:3px; max-width:calc(100% - 12px); background:#69db7c; border-radius:2px; }
+.pause-card button[hidden] { display:none; }
+body.touch #buffs { top:150px; font-size:15px; }
+
+/* ---------- Celular acostado (pantalla horizontal) ----------
+   Todo más chico y pegado a los bordes para que se vea el juego. */
+@media (orientation: landscape) and (max-height: 540px) {
+  body.touch.playing #hud { padding-top:calc(3px + env(safe-area-inset-top)); padding-bottom:3px; }
+  body.touch #hud button { padding:4px 9px; font-size:12px; }
+  body.touch #roomInfo { font-size:13px; }
+  body.touch #lvChip { font-size:12px; }
+  body.touch #emoBar button { font-size:22px; padding:2px 6px; }
+  /* Botones de habilidades: más chicos y en arco en la esquina */
+  body.touch .tbtn { font-size:9px; border-width:2px; }
+  body.touch .tbtn .ico { font-size:18px; }
+  body.touch #dashBtn { right:calc(12px + env(safe-area-inset-right)); bottom:12px; width:76px; height:76px; }
+  body.touch #skillBtn { right:calc(96px + env(safe-area-inset-right)); bottom:14px; width:62px; height:62px; }
+  body.touch #quakeBtn { right:calc(16px + env(safe-area-inset-right)); bottom:98px; width:60px; height:60px; }
+  body.touch #ultBtn { right:calc(168px + env(safe-area-inset-right)); bottom:12px; width:56px; height:56px; font-size:8px; }
+  body.touch #buffBtn { right:calc(86px + env(safe-area-inset-right)); bottom:88px; width:54px; height:54px; font-size:8px; }
+  body.touch #flyBtn { right:calc(14px + env(safe-area-inset-right)); bottom:168px; width:52px; height:52px; font-size:8px; }
+  #dashBtn, #skillBtn, #quakeBtn, #flyBtn { margin:0; }
+  body.touch #stickZone { width:42%; }
+  body.touch #stickHint { font-size:12px; bottom:14px; }
+  /* Vida arriba al centro, minimapa y misiones a la derecha */
+  body.touch #hpbar { top:6px; width:min(34%,260px); height:15px; }
+  body.touch #hptext { font-size:10px; line-height:11px; }
+  body.touch #mini { width:84px; height:84px; top:6px; right:calc(6px + env(safe-area-inset-right)); }
+  body.touch #qtrack { top:94px; right:calc(6px + env(safe-area-inset-right)); font-size:10px; }
+  body.touch #potBtn { top:6px; right:calc(98px + env(safe-area-inset-right)); width:44px; height:44px; font-size:9px; }
+  body.touch #potBtn .ico { font-size:16px; }
+  body.touch #board { top:6px; left:calc(6px + env(safe-area-inset-left)); }
+  body.touch .chip { font-size:10px; padding:1px 6px; }
+  body.touch #feed { top:26px; font-size:10px; }
+  body.touch #buffs { top:26px; font-size:13px; padding:3px 10px; }
+  body.touch #msg { top:16%; font-size:clamp(18px,4.5vw,32px); }
+  body.touch #toasts { top:24%; }
+  body.touch .toast { font-size:13px; padding:4px 10px; }
+  body.touch .toast.big, body.touch .toast.buff { font-size:15px; }
+  body.touch #zoneban { top:30%; font-size:clamp(18px,4vw,30px); }
+  body.touch #zoneban small { font-size:12px; }
+  body.touch #npcBtn { top:30%; padding:8px 16px; font-size:15px; }
+}

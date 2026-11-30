@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Empujón">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 <div id="menu">
@@ -56,7 +56,7 @@
   <button id="btnMusicMenu" class="link">🎵 Música: sí</button>
   <a class="link" href="/guia.html" style="display:block;text-align:center;margin:6px 0;color:#ffb08a;font-size:13px">📖 Guía del juego</a>
   <div class="help">Hasta 8 jugadores · Celular: joystick a la izquierda, botones a la derecha<br>
-    Compu: WASD/flechas · ESPACIO embestir · Q sísmico · E habilidad · R definitiva · F volar · H poción · T hablar · 1-8 emoticones</div>
+    Compu: WASD/flechas · ESPACIO embestir · Q sísmico · E habilidad · G mejora · R definitiva · F volar · H poción · T hablar · P grupo · 1-8 emoticones</div>
 </div>
 
 <div id="game" hidden>
@@ -113,6 +113,8 @@
     <h2>⏸️ Menú</h2>
     <button id="pResume">▶️ Volver a la partida</button>
     <button id="pInv" class="sec">🎒 Inventario</button>
+    <button id="pParty" class="sec">👥 Grupo</button>
+    <button id="pTown" class="sec">🏠 Volver al pueblo</button>
     <button id="pTrade" class="sec">🤝 Comerciar</button>
     <button id="pMusic" class="sec">🎵 Música: sí</button>
     <button id="pSfx" class="sec">🔊 Sonidos: sí</button>
@@ -124,6 +126,7 @@
   <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div><div id="stickHint">Arrastrá para moverte</div></div>
   <div id="flyBtn" class="tbtn"><span class="ico">🪽</span>Volar</div>
   <div id="ultBtn" class="tbtn"><span class="ico"></span><span class="nm"></span></div>
+  <div id="buffBtn" class="tbtn"><span class="ico"></span><span class="nm"></span></div>
 
   <div id="quakeBtn" class="tbtn"><span class="ico">💥</span>Sísmico</div>
   <div id="skillBtn" class="tbtn"><span class="ico"></span><span class="nm"></span></div>
@@ -132,25 +135,26 @@
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/config.js?v=13"></script>
-<script src="js/items.js?v=13"></script>
-<script src="js/state.js?v=13"></script>
-<script src="js/profile.js?v=13"></script>
-<script src="js/net.js?v=13"></script>
-<script src="js/world.js?v=13"></script>
-<script src="js/sim.js?v=13"></script>
-<script src="js/pve.js?v=13"></script>
-<script src="js/voice.js?v=13"></script>
-<script src="js/render3d.js?v=13"></script>
-<script src="js/render-world.js?v=13"></script>
-<script src="js/music.js?v=13"></script>
-<script src="js/sfx.js?v=13"></script>
-<script src="js/inventory.js?v=13"></script>
-<script src="js/town.js?v=13"></script>
-<script src="js/trade.js?v=13"></script>
-<script src="js/account.js?v=13"></script>
-<script src="js/ui.js?v=13"></script>
-<script src="js/install.js?v=13"></script>
-<script src="js/main.js?v=13"></script>
+<script src="js/config.js?v=14"></script>
+<script src="js/items.js?v=14"></script>
+<script src="js/state.js?v=14"></script>
+<script src="js/profile.js?v=14"></script>
+<script src="js/net.js?v=14"></script>
+<script src="js/world.js?v=14"></script>
+<script src="js/sim.js?v=14"></script>
+<script src="js/pve.js?v=14"></script>
+<script src="js/voice.js?v=14"></script>
+<script src="js/render3d.js?v=14"></script>
+<script src="js/render-world.js?v=14"></script>
+<script src="js/music.js?v=14"></script>
+<script src="js/sfx.js?v=14"></script>
+<script src="js/inventory.js?v=14"></script>
+<script src="js/town.js?v=14"></script>
+<script src="js/trade.js?v=14"></script>
+<script src="js/party.js?v=14"></script>
+<script src="js/account.js?v=14"></script>
+<script src="js/ui.js?v=14"></script>
+<script src="js/install.js?v=14"></script>
+<script src="js/main.js?v=14"></script>
 </body>
 </html>

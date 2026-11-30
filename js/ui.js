@@ -7,7 +7,7 @@ const UI = {
     // Clases
     CLASSES.forEach((c, i) => {
       const b = document.createElement('button'); b.className = 'cls'; b.dataset.c = i;
-      b.innerHTML = `<span class="ico">${c.e}</span><b>${c.n}</b><small class="sks">💨 Embestir · 💥 Sísmico · ${c.ski} ${c.sk}</small><small>${c.desc}</small>`;
+      b.innerHTML = `<span class="ico">${c.e}</span><b>${c.n}</b><small class="sks">💨 Embestir · 💥 Sísmico · ${c.ski} ${c.sk}</small><small>${c.desc}</small><small class="sks2">Nv ${CONFIG.BUFF.lv}: ${c.bfi} ${c.bf} · Nv ${CONFIG.ULT.lv}: ${c.ulti} ${c.ult}</small>`;
       b.onclick = () => { Profile.data.cls = i; Profile.save(); this.refreshMenu(); };
       $('classes').append(b);
     });
@@ -42,6 +42,8 @@ const UI = {
     $('panelClose').onclick = () => { if (Trade.with) Trade.cancel(); else Panel.close(); };
     $('npcBtn').onclick = () => { Town.talk(); $('npcBtn').blur(); };
     $('pTrade').onclick = () => { this.pause(false); Trade.pick(); };
+    $('pParty').onclick = () => { this.pause(false); Party.open(); };
+    $('pTown').onclick = () => { this.pause(false); Net.sendCtl({ t: 'travel', z: 0 }); };
     $('btnMusicMenu').onclick = $('pMusic').onclick = e => { Music.toggle(); this.musicButtons(); e.target.blur(); };
     $('pSfx').onclick = e => { Sfx.toggle(); this.musicButtons(); Sfx.play('pickup2'); e.target.blur(); };
     // Menú de pausa
@@ -88,6 +90,9 @@ const UI = {
     $('ultBtn').querySelector('.ico').textContent = C.ulti;
     $('ultBtn').querySelector('.nm').textContent = C.ult;
     $('ultBtn').hidden = lv < CONFIG.ULT.lv;
+    $('buffBtn').querySelector('.ico').textContent = C.bfi;
+    $('buffBtn').querySelector('.nm').textContent = C.bf;
+    $('buffBtn').hidden = lv < CONFIG.BUFF.lv;
 
     const box = $('equip'); box.textContent = '';
     for (const slot in ITEMS) {
@@ -187,9 +192,14 @@ const UI = {
       });
     } catch (e) { panel.textContent = '⚠️ ' + e.message; }
   },
-  buffToast(ty) {
+  classBuffToast(c, from) {
+    const C = CLASSES[c]; if (!C) return;
+    this.toast(`${C.bfi} ${C.bf} ${CONFIG.BUFF.dur} s` + (from ? ` (de ${from})` : ''), 'buff', C.bfc);
+    this.flash(C.bfc);
+  },
+  buffToast(ty, from) {
     const P = POWERUPS[ty];
-    this.toast(`${P.e} ¡${P.n}!` + (P.dur ? ` ${P.dur} s` : ' Todo recargado'), 'buff', P.color);
+    this.toast(`${P.e} ¡${P.n}!` + (P.dur ? ` ${P.dur} s` : ' Todo recargado') + (from ? ` (de ${from})` : ''), 'buff', P.color);
     this.flash(P.color);
     if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
   },
@@ -230,6 +240,7 @@ const UI = {
     if (adv) this.adventureHud(me);
     else { $('hpbar').hidden = true; }
     $('potBtn').hidden = !adv; $('qtrack').hidden = !adv;
+    $('pParty').hidden = !adv; $('pTown').hidden = !adv;
     Town.update(me);
     Music.setMode(adv ? (me && v.mobs.some(m => m[4] > 0 && m[6] !== 3 && Math.hypot(m[2] - me.x, m[3] - me.y) < 500) ? 'battle' : 'menu')
                       : (v.st === 'play' || v.st === 'countdown' ? 'battle' : 'menu'));
@@ -238,7 +249,8 @@ const UI = {
       else if (v.st === 'play' && this.lastSt === 'countdown') Sfx.play('go');
       this.lastMsg = v.m; this.lastSt = v.st;
     }
-    $('msg').textContent = v.m || (adv ? (me && !me.a ? `💀 Moriste · revivís en el pueblo en ${me.respawn}` : '')
+    const wake = adv && me && me.a && WORLD.inDungeon(me.x) && v.dg && v.dg[3] > 0 ? `⚔️ Los monstruos despiertan en ${v.dg[3]}` : '';
+    $('msg').textContent = v.m || wake || (adv ? (me && !me.a ? `💀 Moriste · revivís en el pueblo en ${me.respawn}` : '')
                                        : (v.st === 'play' && me && !me.a && follow ? '💀 Te caíste · mirando a ' + follow.n : ''));
     if (me) {
       setCd($('dashBtn'), me.d, 'rgba(255,122,61,.92)');
@@ -246,10 +258,12 @@ const UI = {
       setCd($('quakeBtn'), me.qk, '#c0392b');
       setCd($('flyBtn'), me.fk, '#2a9d8f');
       setCd($('ultBtn'), me.uk, '#d4a017');
+      setCd($('buffBtn'), me.bk, CLASSES[me.cl] ? CLASSES[me.cl].bfc + 'dd' : '#888');
     }
     // Tus potenciadores activos: cartel con el tiempo y borde de la pantalla del color
     const parts = []; let glow = '';
     if (me && me.a) [0, 1, 3].forEach((k, j) => { if (me.bt[j] > 0) { parts.push(`${POWERUPS[k].e} ${me.bt[j]}s`); glow = glow || POWERUPS[k].color; } });
+    if (me && me.a) me.cbt.forEach((t, k) => { if (t > 0) { parts.push(`${CLASSES[k].bfi} ${t}s`); glow = glow || CLASSES[k].bfc; } });
     const bt = parts.join('   '), bb = $('buffs');
     if (bb.dataset.t !== bt) { bb.dataset.t = bt; bb.textContent = bt; bb.hidden = !bt; }
     $('glow').style.boxShadow = glow ? `inset 0 0 ${45 + Math.sin(now / 140) * 15}px ${10 + Math.sin(now / 140) * 4}px ${glow}` : 'none';
@@ -262,7 +276,12 @@ const UI = {
       const chip = document.createElement('div'); chip.className = 'chip';
       const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.c;
       const cl = CLASSES[p.cl] ? CLASSES[p.cl].e + ' ' : '';
-      chip.append(dot, document.createTextNode(cl + p.n + (S.view.mode === 'adventure' ? ` · Nv${p.lv}` : ' · ' + p.s) + (p.a ? '' : ' 💀')));
+      const mate = Party.isMate(p) || (p.i === S.myId && p.party);
+      chip.append(dot, document.createTextNode((mate ? '👥 ' : '') + cl + p.n + (S.view.mode === 'adventure' ? ` · Nv${p.lv}` : ' · ' + p.s) + (p.a ? '' : ' 💀')));
+      if (mate && S.view.mode === 'adventure') {   // vida de tus compañeros de grupo
+        chip.classList.add('mate');
+        const hb = document.createElement('i'); hb.className = 'mhp'; hb.style.width = Math.max(0, p.hpPct) + '%'; chip.append(hb);
+      }
       b.append(chip);
     }
   },
@@ -306,6 +325,7 @@ const UI = {
       if (!p.a) continue;
       g.beginPath(); g.arc(c + p.x * k, c + p.y * k, p.i === S.myId ? 7 : 5, 0, 7); g.fillStyle = p.c; g.fill();
       if (p.i === S.myId) { g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+      else if (Party.isMate(p)) { g.lineWidth = 3; g.strokeStyle = '#69db7c'; g.stroke(); }
     }
   },
   // Minimapa de la mazmorra: las 3 salas en fila
@@ -362,13 +382,14 @@ const UI = {
   initKeyboard() {
     const K = S.keys;
     const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-    const PRESS = { Space: 'dash', KeyE: 'sk', KeyK: 'sk', KeyQ: 'sq', KeyL: 'sq', KeyF: 'fl', ShiftLeft: 'fl', KeyR: 'ul' };
+    const PRESS = { Space: 'dash', KeyE: 'sk', KeyK: 'sk', KeyQ: 'sq', KeyL: 'sq', KeyF: 'fl', ShiftLeft: 'fl', KeyR: 'ul', KeyG: 'bf' };
     addEventListener('keydown', e => {
       if (document.activeElement.tagName === 'INPUT') return;
       if (PRESS[e.code]) { e.preventDefault(); if (!e.repeat) { K[PRESS[e.code]]++; Net.sendInput(); } return; }
       if (/^Digit[1-8]$/.test(e.code) && !e.repeat) { Net.sendCtl({ t: 'e', e: +e.code.slice(5) - 1 }); return; }
       if (e.code === 'KeyH' && !e.repeat) { Inventory.usePotion(); return; }
       if (e.code === 'KeyT' && !e.repeat) { Town.talk(); return; }
+      if (e.code === 'KeyP' && !e.repeat && S.view.mode === 'adventure') { Party.open(); return; }
       const k = MAP[e.code];
       if (k) { e.preventDefault(); if (!K[k]) { K[k] = 1; Net.sendInput(); } }
     });
@@ -405,7 +426,7 @@ const UI = {
       el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120);
       if (navigator.vibrate) navigator.vibrate(30);
     });
-    tap($('dashBtn'), 'dash'); tap($('skillBtn'), 'sk'); tap($('quakeBtn'), 'sq'); tap($('flyBtn'), 'fl'); tap($('ultBtn'), 'ul');
+    tap($('dashBtn'), 'dash'); tap($('skillBtn'), 'sk'); tap($('quakeBtn'), 'sq'); tap($('flyBtn'), 'fl'); tap($('ultBtn'), 'ul'); tap($('buffBtn'), 'bf');
     $('potBtn').addEventListener('pointerdown', e => { e.preventDefault(); Inventory.usePotion(); });
   },
 };

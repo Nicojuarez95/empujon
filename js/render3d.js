@@ -286,6 +286,16 @@ const Render = {
       const r = flat(add(new THREE.RingGeometry(0.85, 1, 40))); r.material.color.set(color); r.position.set(x, 2, y);
       parts = [m, r]; dur = 0.6;
       upd = u => { m.scale.setScalar(20 + 30 * u); m.material.opacity = 0.6 * (1 - u); r.scale.setScalar(20 + 90 * u); r.material.opacity = 1 - u; };
+    } else if (ty === 20) {       // mejora de clase: espiral de luz del color de la clase y su ícono
+      const C = CLASSES[extra] || CLASSES[0];
+      const col = add(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true)); col.material.color.set(C.bfc); col.position.set(x, 0, y);
+      const r = flat(add(new THREE.RingGeometry(0.8, 1, 48))); r.material.color.set(C.bfc); r.position.set(x, 3, y);
+      const icon = textSprite(C.bfi, 96, 0.6); icon.position.set(x, 60, y); this.scene.add(icon);
+      parts = [col, r, icon]; dur = 1.0;
+      upd = u => {
+        const w = 34 - 10 * u, h = 160 * Math.min(1, u * 2.5); col.scale.set(w, h, w); col.position.y = h / 2; col.material.opacity = 0.45 * (1 - u);
+        r.scale.setScalar(60 * (1 - u) + 20); r.material.opacity = 1 - u; icon.position.y = 60 + 80 * u; icon.material.opacity = 1 - u * u;
+      };
     } else if (ty === 15) {       // torbellino: anillo que gira
       const r = flat(add(new THREE.RingGeometry(0.75, 1, 40, 1, 0, Math.PI * 1.5))); r.material.color.set('#e8eef7'); r.position.set(x, 12, y);
       parts = [r]; dur = 0.3; upd = u => { r.scale.setScalar(extra); r.rotation.z = u * 6; r.material.opacity = 0.8 * (1 - u); };
@@ -352,9 +362,11 @@ const Render = {
       const bm = p.a ? p.bm : 0, speed = bm & 1, power = bm & 2, shield = bm & 8;
       m.body.scale.setScalar(Math.max(0.02, s) * (power ? 1.2 : 1));
       const first = speed ? 0 : power ? 1 : shield ? 3 : -1;
-      m.aura.visible = first >= 0;
-      if (m.aura.visible) {
-        m.aura.material.color.set(POWERUPS[first].color); m.aura.rotation.z = now / 200;
+      const cbm = p.a ? p.cbm || 0 : 0, cbList = [0, 1, 2, 3].filter(k => cbm & (1 << k));
+      m.aura.visible = first >= 0 || cbList.length > 0;
+      if (m.aura.visible) {   // potenciador o mejora de clase (si hay varias, va alternando el color)
+        const cbCol = cbList.length ? CLASSES[cbList[Math.floor(now / 700) % cbList.length]].bfc : null;
+        m.aura.material.color.set(first >= 0 ? POWERUPS[first].color : cbCol); m.aura.rotation.z = now / 200;
         m.aura.scale.setScalar(1 + Math.sin(now / 120) * 0.15);
       }
       m.shield.visible = !!shield;
@@ -371,7 +383,7 @@ const Render = {
         }
       }
       if (speed && now - m.trailT > 55) { m.trailT = now; this.spawnFx(6, m.x, m.y); }
-      const buffKey = [0, 1, 3].filter(k => bm & (1 << k)).map(k => POWERUPS[k].e).join('');
+      const buffKey = [0, 1, 3].filter(k => bm & (1 << k)).map(k => POWERUPS[k].e).join('') + cbList.map(k => CLASSES[k].bfi).join('');
       if (buffKey !== m.buffKey) {
         disposeSprite(m.buffSpr); m.buffSpr = null; m.buffKey = buffKey;
         if (buffKey) { m.buffSpr = textSprite(buffKey, 56, 0.45); m.g.add(m.buffSpr); }

@@ -18,26 +18,34 @@ const CONFIG = {
   KO_WINDOW: 4,                // segundos en los que un empujón cuenta como KO
   PICKUP: { every: [2.5, 4.5], max: 7, radius: 34 },
   NET_EVERY: 3,                // manda el estado cada 3 ticks (20 veces por segundo)
-  PREFIX: 'empujon-juego-v7-',
-  ULT: { cd: 20, lv: 5, lv2: 15 },   // habilidad definitiva: recarga, nivel para tenerla y para mejorarla
-  SKILL2_LV: 10,                     // nivel en el que mejora la habilidad propia // cambiarlo hace que no se mezclen versiones viejas
+  PREFIX: 'empujon-juego-v8-',
+  ULT: { cd: 13, lv: 5, lv2: 15 },   // habilidad definitiva: recarga, nivel para tenerla y para mejorarla
+  SKILL2_LV: 10,                     // nivel en el que mejora la habilidad propia
+  BUFF: { lv: 3, cd: 40, dur: 30, range: 650 },   // habilidad de mejora (buff) de cada clase; se comparte con el grupo
+  DUNGEON_WAIT: 3,                   // segundos que tardan en despertar los monstruos de cada sala
+  PARTY_RANGE: 1500,                 // distancia para compartir XP con el grupo
+  ADV_PICKUPS: { per: 2, max: 14, every: [3, 6], life: 45 },  // potenciadores en la Aventura
 };
 
 const COLORS = ['#ff4d6d', '#4dabff', '#ffd43b', '#69db7c', '#da77f2', '#ff922b', '#3bc9db', '#f8f9fa'];
 
 // Clases: masa (peso), acc (aceleración), cd (recarga de su habilidad propia)
 const CLASSES = [
-  { id: 'warrior', n: 'Guerrero', e: '🛡️', sk: 'Hacha',  ski: '🪓', mass: 1.6,  acc: 820,  cd: 2.8,
+  { id: 'warrior', n: 'Guerrero', e: '🛡️', sk: 'Hacha',  ski: '🪓', mass: 1.6,  acc: 820,  cd: 1.9,
     ult: 'Torbellino', ulti: '🌪️', ultDesc: 'Girás 2,5 s golpeando todo alrededor.', sk2: 'El hacha atraviesa y es más grande.',
+    bf: 'Vida Interior', bfi: '💖', bfc: '#ff4d4d', bfDesc: '+30% vida máxima y +10% daño (Arena: cuesta mucho más empujarte).',
     desc: 'Pesado, cuesta tirarlo. Lanza un hacha que empuja muchísimo.' },
-  { id: 'mage',    n: 'Mago',     e: '🧙', sk: 'Fuego',  ski: '🔥', mass: 1.0,  acc: 870,  cd: 2.8,
+  { id: 'mage',    n: 'Mago',     e: '🧙', sk: 'Fuego',  ski: '🔥', mass: 1.0,  acc: 870,  cd: 1.9,
     ult: 'Meteoro', ulti: '☄️', ultDesc: 'Un meteoro cae adelante tuyo: daño enorme en área.', sk2: 'Tirás 3 bolas de fuego en abanico.',
+    bf: 'Barrera de Alma', bfi: '🔮', bfc: '#7aa8ff', bfDesc: 'Recibís 40% menos daño (Arena: te empujan menos).',
     desc: 'Lanza bolas de fuego que empujan fuerte.' },
-  { id: 'rogue',   n: 'Pícaro',   e: '🗡️', sk: 'Sombra', ski: '🌀', mass: 0.85, acc: 1000, cd: 2.8,
+  { id: 'rogue',   n: 'Pícaro',   e: '🗡️', sk: 'Sombra', ski: '🌀', mass: 0.85, acc: 1000, cd: 1.9,
     ult: 'Frenesí', ulti: '⚡', ultDesc: '4 s de velocidad y fuerza, y la embestida se recarga.', sk2: 'Al aparecer golpea más fuerte y más lejos.',
+    bf: 'Pies Ligeros', bfi: '👟', bfc: '#ffe14d', bfDesc: '+25% velocidad y 20% menos recarga.',
     desc: 'El más rápido. Se teletransporta hacia adelante.' },
-  { id: 'archer',  n: 'Arquero',  e: '🏹', sk: 'Flecha', ski: '🏹', mass: 0.9,  acc: 880,  cd: 1.4,
+  { id: 'archer',  n: 'Arquero',  e: '🏹', sk: 'Flecha', ski: '🏹', mass: 0.9,  acc: 880,  cd: 1.0,
     ult: 'Lluvia de flechas', ulti: '🌧️', ultDesc: 'Llueven flechas en un área durante casi 2 s.', sk2: 'Disparás 3 flechas a la vez.',
+    bf: 'Bendición Élfica', bfi: '🍃', bfc: '#69db7c', bfDesc: '+30% daño y te vas curando (Arena: empujás más fuerte).',
     desc: 'Flechas rápidas de lejos que se recargan enseguida.' },
 ];
 

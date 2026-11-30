@@ -44,7 +44,10 @@ const Net = {
   },
   onPrivate(msg) {
     if (msg.t === 'xp') UI.gainXp(msg.n, msg.why, msg);
-    else if (msg.t === 'buff') UI.buffToast(msg.ty);
+    else if (msg.t === 'buff') UI.buffToast(msg.ty, msg.from);
+    else if (msg.t === 'cbuff') UI.classBuffToast(msg.c, msg.from);
+    else if (msg.t === 'pinv') Party.invited(msg.from, msg.name);
+    else if (msg.t === 'note') UI.toast(msg.m);
     else if (msg.t === 'relay') Trade.onMsg(msg.from, msg.name, msg.m || {});
   },
 
@@ -120,7 +123,8 @@ const Net = {
                  x: z[0] || 0, y: z[1] || 0, a: z[2], f: (z[3] || 0) / 100, d: (z[4] || 0) / 100, k: (z[5] || 0) / 100,
                  qk: (z[6] || 0) / 100, ang: (z[7] || 0) / 100, fly: z[8], bm: z[9] || 0, fk: (z[10] || 0) / 100,
                  bt: [z[11] || 0, z[12] || 0, z[13] || 0], // segundos que le quedan a ⚡ 💪 🛡️
-                 hpPct: z[14] ?? 100, respawn: z[15] || 0, hp: z[16] || 0, maxHp: z[17] || 0, uk: (z[18] || 0) / 100 };
+                 hpPct: z[14] ?? 100, respawn: z[15] || 0, hp: z[16] || 0, maxHp: z[17] || 0, uk: (z[18] || 0) / 100,
+                 party: m[8] || 0, cbm: z[19] || 0, bk: (z[20] || 0) / 100, cbt: [z[21] || 0, z[22] || 0, z[23] || 0, z[24] || 0] };
       }),
     };
   },

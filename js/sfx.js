@@ -29,7 +29,7 @@ const Sfx = {
     const d = me ? Math.hypot(x - me.x, y - me.y) : 0;
     const vol = Math.max(0, 1 - d / 1000);
     const name = { 0: 'quake', 1: 'shadow', 2: 'hit', 4: 'pickup' + (extra | 0), 5: 'dash', 7: ['fire', 'arrow', 'axe'][extra | 0], 8: 'fall', 9: 'flap',
-                   10: 'warn', 11: 'hit', 12: 'hurt', 13: 'mobdie', 14: 'ultcast', 15: 'spin', 16: 'arrow', 17: 'meteor', 18: 'heal', 19: 'door' }[ty];
+                   10: 'warn', 11: 'hit', 12: 'hurt', 13: 'mobdie', 14: 'ultcast', 15: 'spin', 16: 'arrow', 17: 'meteor', 18: 'heal', 19: 'door', 20: 'cbuff' }[ty];
     if (ty === 11) return this.play(name, vol * 0.5);
     if (name) this.play(name, vol);
   },
@@ -95,6 +95,10 @@ const Sfx = {
   meteor(c, t, v)  {
     this.tone(c, t, { f: 80, to: 25, dur: 1.0, vol: 0.4 * v });
     this.noise(c, t, { dur: 0.9, vol: 0.4 * v, type: 'lowpass', f: 1200, to: 60, attack: 0.01 });
+  },
+  cbuff(c, t, v)   {
+    this.notes(c, t, [440, 554, 659, 880], { type: 'triangle', step: 0.06, dur: 0.5, vol: 0.12 * v });
+    this.tone(c, t, { f: 220, to: 440, type: 'sine', dur: 0.6, vol: 0.12 * v });
   },
   heal(c, t, v)    { this.notes(c, t, [523, 659, 784, 1047], { type: 'sine', step: 0.07, dur: 0.4, vol: 0.12 * v }); },
   door(c, t, v)    { this.tone(c, t, { f: 120, to: 240, type: 'sawtooth', dur: 0.6, vol: 0.1 * v }); this.notes(c, t + 0.3, [523, 784], { step: 0.12, vol: 0.1 * v }); },

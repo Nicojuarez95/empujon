@@ -24,7 +24,7 @@ const Sim = {
       id, name: String(info.n || 'Jugador').slice(0, 12), color, cls: (info.c >>> 0) % CLASSES.length, lv, eq,
       gear, gs: ItemsCore.gearStats(gear),
       x: 0, y: 0, vx: 0, vy: 0, fx: 0, fy: 1, alive: this.game.state === 'lobby', fall: 0, score: 0,
-      cd: 0, kcd: 0, qcd: 0, fcd: 0, ucd: 0, fly: 0, buff: [0, 0, 0, 0], input: {}, last: {},
+      cd: 0, kcd: 0, qcd: 0, fcd: 0, ucd: 0, bcd: 0, fly: 0, buff: [0, 0, 0, 0], cb: [0, 0, 0, 0], party: null, input: {}, last: {},
       emo: -1, emoT: 0, voice: 0, hitBy: null, hitT: -99, aliveT: 0,
     };
   },
@@ -33,7 +33,7 @@ const Sim = {
     for (const s of ItemsCore.SLOT_IDS) { const it = ItemsCore.clean(g && g[s], s); if (it) out[s] = it; }
     return out;
   },
-  removePlayer(id) { delete this.conns[id]; delete this.players[id]; },
+  removePlayer(id) { if (this.players[id]) this.leaveParty(this.players[id]); delete this.conns[id]; delete this.players[id]; },
   setInput(id, k) { const p = this.players[id]; if (p) p.input = k || {}; },
   handleCtl(id, d) {
     const p = this.players[id]; if (!p) return;
@@ -44,15 +44,56 @@ const Sim = {
     else if (d.t === 'heal' && this.mode === 'adventure') PvE.heal(p);
     else if (d.t === 'dungeon' && this.mode === 'adventure' && DUNGEON.LIST[d.d] &&
              Math.hypot(p.x - WORLD.NPCS[2].x, p.y - WORLD.NPCS[2].y) < WORLD.NPC_RANGE + 40) PvE.enterDungeon(p, d.d | 0);
+    else if (d.t === 'travel' && this.mode === 'adventure' && WORLD.ZONES[d.z] && d.z > 0 && p.alive && p.lv >= WORLD.ZONES[d.z].lv[0] &&
+             Math.hypot(p.x - WORLD.NPCS[2].x, p.y - WORLD.NPCS[2].y) < WORLD.NPC_RANGE + 40) {
+      const t = WORLD.travelSpot(d.z | 0); this.addFx(1, p.x, p.y); p.x = t.x; p.y = t.y; p.vx = p.vy = 0; this.addFx(1, p.x, p.y);
+    }
+    else if (d.t === 'travel' && this.mode === 'adventure' && d.z === 0 && p.alive && !WORLD.inDungeon(p.x)) {   // volver al pueblo
+      this.addFx(1, p.x, p.y); [p.x, p.y] = PvE.townSpot(); p.vx = p.vy = 0; p.invT = PvE.time + 1;
+    }
+    // Grupo (party): invitar, aceptar, salir
+    else if (d.t === 'pinv' && this.players[d.to] && d.to !== id && (!p.party || p.party !== this.players[d.to].party))
+      Net.sendTo(d.to, { t: 'pinv', from: id, name: p.name });
+    else if (d.t === 'pacc' && this.players[d.from]) this.joinParty(p, this.players[d.from]);
+    else if (d.t === 'pleave') this.leaveParty(p, true);
     // Mensajes entre jugadores (comercio): el anfitrión solo los reenvía
     else if (d.t === 'relay' && this.players[d.to]) Net.sendTo(d.to, { t: 'relay', from: id, name: p.name, m: d.m });
   },
 
-  // Estadísticas finales = clase × objetos equipados × potenciadores
-  mass(p)  { return CLASSES[p.cls].mass * p.gs.mass * (p.buff[3] > 0 ? 3 : 1); },
-  accel(p) { return CLASSES[p.cls].acc * p.gs.speed * (p.buff[0] > 0 ? 1.45 : 1) * (p.fly > 0 ? p.gs.flySpeed : 1); },
-  knock(p) { return p.gs.knock * (p.buff[1] > 0 ? 1.6 : 1); },
-  cdr(p)   { return p.gs.cdr; },
+  // ---------- Grupo (party) ----------
+  partyMax: 5,
+  mates(p, range) {
+    if (!p.party) return [];
+    return Object.values(this.players).filter(q => q !== p && q.party === p.party && (!range || Math.hypot(q.x - p.x, q.y - p.y) < range));
+  },
+  joinParty(p, leader) {
+    if (p === leader || (p.party && p.party === leader.party)) return;
+    const pid = leader.party || leader.id;
+    if (Object.values(this.players).filter(q => q.party === pid).length >= this.partyMax) return Net.sendTo(p.id, { t: 'note', m: 'Ese grupo está lleno (máx. ' + this.partyMax + ')' });
+    this.leaveParty(p);
+    leader.party = pid; p.party = pid;
+    this.feed(`👥 ${p.name} se unió al grupo de ${this.players[pid] ? this.players[pid].name : leader.name}`);
+  },
+  leaveParty(p, say) {
+    const pid = p.party; if (!pid) return;
+    p.party = null;
+    const rest = Object.values(this.players).filter(q => q !== p && q.party === pid);
+    if (rest.length <= 1) rest.forEach(q => { q.party = null; });
+    else if (pid === p.id) rest.forEach(q => { q.party = rest[0].id; });   // el grupo sigue con otro líder
+    if (say) this.feed(`👥 ${p.name} salió del grupo`);
+  },
+  partyNo(p) {
+    if (!p.party) return 0;
+    const ids = [...new Set(Object.values(this.players).map(q => q.party).filter(Boolean))].sort();
+    return ids.indexOf(p.party) + 1;
+  },
+
+  // Estadísticas finales = clase × objetos equipados × potenciadores × mejoras de clase (cb)
+  mass(p)  { const ar = this.mode !== 'adventure';
+             return CLASSES[p.cls].mass * p.gs.mass * (p.buff[3] > 0 ? 3 : 1) * (ar && p.cb[0] > 0 ? 1.4 : 1) * (ar && p.cb[1] > 0 ? 1.25 : 1); },
+  accel(p) { return CLASSES[p.cls].acc * p.gs.speed * (p.buff[0] > 0 ? 1.45 : 1) * (p.cb[2] > 0 ? 1.25 : 1) * (p.fly > 0 ? p.gs.flySpeed : 1); },
+  knock(p) { return p.gs.knock * (p.buff[1] > 0 ? 1.6 : 1) * (this.mode !== 'adventure' && p.cb[3] > 0 ? 1.25 : 1); },
+  cdr(p)   { return p.gs.cdr * (p.cb[2] > 0 ? 0.8 : 1); },
 
   placePlayers() {
     const ps = Object.values(this.players);
@@ -60,8 +101,8 @@ const Sim = {
       const a = i / ps.length * Math.PI * 2;
       p.x = Math.cos(a) * CONFIG.MAXR * 0.55; p.y = Math.sin(a) * CONFIG.MAXR * 0.55;
       p.fx = -Math.cos(a); p.fy = -Math.sin(a);
-      p.vx = p.vy = 0; p.alive = true; p.cd = p.kcd = p.qcd = p.fcd = p.fly = p.ucd = 0; p.fall = 0;
-      p.buff = [0, 0, 0, 0]; p.hitBy = null; p.aliveT = 0;
+      p.vx = p.vy = 0; p.alive = true; p.cd = p.kcd = p.qcd = p.fcd = p.fly = p.ucd = p.bcd = 0; p.fall = 0;
+      p.buff = [0, 0, 0, 0]; p.cb = [0, 0, 0, 0]; p.hitBy = null; p.aliveT = 0;
     });
     this.shots = [];
   },
@@ -120,6 +161,25 @@ const Sim = {
     }
     else { if (up) for (const a of [-0.17, 0, 0.17]) this.shoot(p, 1, a); else this.shoot(p, 1); }
   },
+  // ---------- Mejora de clase (buff, nivel 3): a vos y a tu grupo cerca ----------
+  buffSkill(p) {
+    const B = CONFIG.BUFF; p.bcd = B.cd * this.cdr(p);
+    for (const t of [p, ...this.mates(p, B.range)]) {
+      if (!t.alive) continue;
+      t.cb[p.cls] = B.dur; this.addFx(20, t.x, t.y, p.cls);
+      if (t !== p) Net.sendTo(t.id, { t: 'cbuff', c: p.cls, from: p.name });
+    }
+    Net.sendTo(p.id, { t: 'cbuff', c: p.cls });
+  },
+  // Potenciador agarrado: en la Aventura también le llega al grupo cercano
+  grantPickup(p, ty) {
+    const who = this.mode === 'adventure' ? [p, ...this.mates(p, CONFIG.BUFF.range)] : [p];
+    for (const t of who) {
+      if (!t.alive) continue;
+      this.applyPickup(t, ty); Net.sendTo(t.id, { t: 'buff', ty, from: t === p ? null : p.name });
+    }
+    this.addFx(4, p.x, p.y, ty); this.award(p.id, XP.pickup);
+  },
   // ---------- Habilidad definitiva (nivel 5; mejora en el 15) ----------
   ultCd(p) { return CONFIG.ULT.cd * (p.lv >= CONFIG.ULT.lv2 ? 0.7 : 1) * this.cdr(p); },
   ultimate(p) {
@@ -167,7 +227,7 @@ const Sim = {
   movePlayer(p, dt, frozen, ps) {
     if (p.emoT > 0) { p.emoT -= dt; if (p.emoT <= 0) p.emo = -1; }
     if (!p.alive) { p.fall = Math.max(0, p.fall - dt * 1.5); return false; }
-    for (let b = 0; b < 4; b++) if (p.buff[b] > 0) p.buff[b] -= dt;
+    for (let b = 0; b < 4; b++) { if (p.buff[b] > 0) p.buff[b] -= dt; if (p.cb[b] > 0) p.cb[b] -= dt; }
     const i = p.input || {};
     let ax = (i.right ? 1 : 0) - (i.left ? 1 : 0), ay = (i.down ? 1 : 0) - (i.up ? 1 : 0);
     let l = Math.hypot(ax, ay); if (l) { ax /= l; ay /= l; }
@@ -184,12 +244,13 @@ const Sim = {
       if ((i.sk || 0) !== (p.last.sk || 0) && p.kcd <= 0) this.skill(p);
       if ((i.sq || 0) !== (p.last.sq || 0) && p.qcd <= 0) this.quake(p, ps);
       if ((i.ul || 0) !== (p.last.ul || 0) && p.ucd <= 0 && p.lv >= CONFIG.ULT.lv) this.ultimate(p);
+      if ((i.bf || 0) !== (p.last.bf || 0) && p.bcd <= 0 && p.lv >= CONFIG.BUFF.lv) this.buffSkill(p);
       if ((i.fl || 0) !== (p.last.fl || 0) && p.fcd <= 0 && p.gs.fly > 0 && p.fly <= 0) {
         p.fly = p.gs.fly; p.fcd = CONFIG.FLY_CD * cdr; this.addFx(9, p.x, p.y);
       }
     }
-    p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0, ul: i.ul || 0 };
-    p.ucd = Math.max(0, p.ucd - dt);
+    p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0, ul: i.ul || 0, bf: i.bf || 0 };
+    p.ucd = Math.max(0, p.ucd - dt); p.bcd = Math.max(0, p.bcd - dt);
     p.cd = Math.max(0, p.cd - dt); p.kcd = Math.max(0, p.kcd - dt); p.qcd = Math.max(0, p.qcd - dt);
     p.fcd = Math.max(0, p.fcd - dt); p.fly = Math.max(0, p.fly - dt);
     const f = Math.pow(CONFIG.FRICTION, dt); p.vx *= f; p.vy *= f;
@@ -276,8 +337,7 @@ const Sim = {
       for (let k = this.pickups.length - 1; k >= 0; k--) {
         const u = this.pickups[k];
         if (Math.hypot(u.x - p.x, u.y - p.y) < CONFIG.PICKUP.radius) {
-          this.applyPickup(p, u.ty); this.pickups.splice(k, 1); this.addFx(4, p.x, p.y, u.ty);
-          this.award(p.id, XP.pickup); Net.sendTo(p.id, { t: 'buff', ty: u.ty });
+          this.pickups.splice(k, 1); this.grantPickup(p, u.ty);
         }
       }
     }
@@ -317,9 +377,9 @@ const Sim = {
   broadcast(ps) {
     const g = this.game, pct = (v, max) => max > 0 ? Math.round(v / max * 100) : 0;
     const adv = this.mode === 'adventure';
-    const dg = adv && PvE.dg ? [PvE.dg.i, PvE.dg.cleared, PvE.dg.done ? 1 : 0] : null;
+    const dg = adv && PvE.dg ? [PvE.dg.i, PvE.dg.cleared, PvE.dg.done ? 1 : 0, Math.ceil(Math.max(0, PvE.dg.wake - PvE.time))] : null;
     const meta = { mode: this.mode, dg, st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
-                   p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, 0, p.eq.hat.id,
+                   p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, this.partyNo(p), p.eq.hat.id,
                                    // equipo visible para todos: [modelo, tier, +nivel] de cada ranura (tier -1 = nada)
                                    ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].b, p.gear[s].t, p.gear[s].p] : [0, -1, 0])]) };
     const metaStr = JSON.stringify(meta);
@@ -327,13 +387,13 @@ const Sim = {
       r: Math.round(g.r),
       p: ps.map(p => {
         const cdr = this.cdr(p);
-        let bm = 0; for (let b = 0; b < 4; b++) if (p.buff[b] > 0) bm |= 1 << b;
+        let bm = 0, cbm = 0; for (let b = 0; b < 4; b++) { if (p.buff[b] > 0) bm |= 1 << b; if (p.cb[b] > 0) cbm |= 1 << b; }
         return [Math.round(p.x), Math.round(p.y), p.alive ? 1 : 0, Math.round(p.fall * 100),
                 pct(p.cd, CONFIG.DASH.cd * cdr), pct(p.kcd, CLASSES[p.cls].cd * cdr), pct(p.qcd, CONFIG.QUAKE.cd * cdr),
                 Math.round(Math.atan2(p.fx, p.fy) * 100), p.fly > 0 ? 1 : 0, bm, pct(p.fcd, CONFIG.FLY_CD * cdr),
                 Math.ceil(p.buff[0]), Math.ceil(p.buff[1]), Math.ceil(p.buff[3]),
                 p.maxHp ? Math.max(0, Math.round(p.hp / p.maxHp * 100)) : 100, Math.ceil(p.respawn || 0), Math.round(p.hp || 0), p.maxHp || 0,
-                pct(p.ucd, this.ultCd(p))];
+                pct(p.ucd, this.ultCd(p)), cbm, pct(p.bcd, CONFIG.BUFF.cd * cdr), ...p.cb.map(v => Math.ceil(Math.max(0, v)))];
       }),
       s: this.shots.map(s => [Math.round(s.x), Math.round(s.y), s.ty, Math.round(s.vx), Math.round(s.vy)]),
       u: this.pickups.map(u => [Math.round(u.x), Math.round(u.y), u.ty]),
@@ -352,7 +412,7 @@ const Sim = {
         if (c.lastMeta !== metaStr) { c.send({ t: 'm', ...meta }); c.lastMeta = metaStr; }
         if (adv) {
           const p = this.players[c.peer] || { x: 0, y: 0 }, ok = near(p.x, p.y);
-          c.send({ t: 'q', ...q, m: PvE.mobsNear(p.x, p.y), s: q.s.filter(ok), fx: fx.filter(f => ok([f[1], f[2]])) });
+          c.send({ t: 'q', ...q, m: PvE.mobsNear(p.x, p.y), s: q.s.filter(ok), u: q.u.filter(ok), fx: fx.filter(f => ok([f[1], f[2]])) });
         } else c.send({ t: 'q', ...q, fx });
       }
     }

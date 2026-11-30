@@ -95,8 +95,18 @@ const Shop = {
 const Dungeons = {
   panel(b) {
     const lv = Profile.level, dg = S.view.dg;
-    b.append(Panel.el('p', 'inote', 'Cada mazmorra tiene 3 salas: una oleada, una sala de élites y el jefe final. Las puertas se abren al limpiar cada sala. Entren juntos: el jefe se hace más fuerte con más jugadores, pero todos reciben la recompensa.'));
     if (dg) b.append(Panel.el('p', 'dwarn', `⚔️ Ya hay un grupo en ${DUNGEON.LIST[dg[0]].n} (sala ${Math.min(dg[1] + 1, 3)}/3). Si entrás, te sumás a ellos.`));
+    // Viaje rápido a la entrada de cada zona
+    b.append(Panel.el('b', '', '🧭 Viaje rápido'));
+    b.append(Panel.el('p', 'inote', 'El mundo es grande: el portal te deja en la entrada de cada zona. Para volver, usá 🏠 Volver al pueblo en el menú ☰.'));
+    const tr = Panel.el('div', 'drow');
+    WORLD.ZONES.forEach((Z, zi) => {
+      if (!zi) return;
+      tr.append(Panel.btn(lv < Z.lv[0] ? `🔒 ${Z.e} Nv ${Z.lv[0]}` : `${Z.e} ${Z.n}`, 'sec', () => { Net.sendCtl({ t: 'travel', z: zi }); Panel.close(); }, lv < Z.lv[0]));
+    });
+    b.append(tr);
+    b.append(Panel.el('b', '', '⚔️ Mazmorras'));
+    b.append(Panel.el('p', 'inote', 'Cada mazmorra tiene 3 salas: una oleada, una sala de élites y el jefe final. Las puertas se abren al limpiar cada sala y los monstruos tardan unos segundos en despertar. Entren juntos: el jefe se hace más fuerte con más jugadores, pero todos reciben la recompensa.'));
     DUNGEON.LIST.forEach((D, i) => {
       const row = Panel.el('div', 'qrow');
       row.append(Panel.el('b', '', `${D.e} ${D.n} · Nv ${D.lv}+`),
@@ -125,6 +135,6 @@ const Town = {
     Sfx.play('pickup2');
     if (N.id === 'shop') Panel.open('🛒 Mercader', b => Shop.panel(b));
     else if (N.id === 'quests') Panel.open('📜 Capitán · Misiones', b => Quests.panel(b));
-    else Panel.open('🌀 Portal de mazmorras', b => Dungeons.panel(b));
+    else Panel.open('🌀 Portal', b => Dungeons.panel(b));
   },
 };

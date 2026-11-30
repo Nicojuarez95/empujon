@@ -25,13 +25,14 @@ const PvE = {
   // ---------- Jugadores ----------
   townSpot() { const a = Math.random() * Math.PI * 2, d = Math.random() * 120; return [Math.cos(a) * d, Math.sin(a) * d]; },
   ensure(p) {
-    const max = WORLD.playerMaxHp(p.lv, p.gs);
+    const max = Math.round(WORLD.playerMaxHp(p.lv, p.gs) * (p.cb[0] > 0 ? 1.3 : 1));   // 💖 Vida Interior
     if (p.maxHp !== max) { p.hp = p.maxHp ? p.hp / p.maxHp * max : max; p.maxHp = max; }
     if (p.respawn === undefined) { p.respawn = 0; p.alive = true; [p.x, p.y] = this.townSpot(); p.lastHurt = -99; p.dashHit = -1; }
   },
   hurtPlayer(p, dmg, kx, ky, by) {
-    if (!p.alive || p.fly > 0 || WORLD.zoneIndex(p.x, p.y) === 0) return;
+    if (!p.alive || p.fly > 0 || WORLD.zoneIndex(p.x, p.y) === 0 || (p.invT || 0) > this.time) return;
     if (p.buff[3] > 0) dmg *= 0.35;                    // 🛡️ escudo
+    if (p.cb[1] > 0) dmg *= 0.6;                       // 🔮 Barrera de Alma
     p.hp -= dmg; p.lastHurt = this.time;
     p.vx += kx / Sim.mass(p); p.vy += ky / Sim.mass(p);
     Sim.addFx(12, p.x, p.y, Math.round(dmg));
@@ -51,8 +52,9 @@ const PvE = {
   // ---------- Mazmorras ----------
   enterDungeon(p, d) {
     if (!p.alive) return;
-    if (!this.dg) this.dg = { i: d, cleared: 0, spawned: -1, done: false, emptyT: 0 };
+    if (!this.dg) this.dg = { i: d, cleared: 0, spawned: -1, done: false, emptyT: 0, wake: 0 };
     const e = DUNGEON.entry(); p.x = e.x + (Math.random() - 0.5) * 60; p.y = e.y + (Math.random() - 0.5) * 60; p.vx = p.vy = 0;
+    p.invT = this.time + CONFIG.DUNGEON_WAIT;          // unos segundos sin recibir daño al entrar
     Sim.addFx(1, p.x, p.y);
     Sim.feed(`🌀 ${p.name} entró a ${DUNGEON.LIST[this.dg.i].n}`);
   },
@@ -61,7 +63,7 @@ const PvE = {
     const add = (type, lv, boss, elite) => {
       const a = Math.random() * Math.PI * 2, r = boss ? 0 : 120 + Math.random() * 200;
       const m = this.makeMob({ type, zone: D.zone, x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, lv, boss });
-      m.dungeon = true; m.room = k;
+      m.dungeon = true; m.room = k; m.sleep = CONFIG.DUNGEON_WAIT;   // tardan en despertar: da tiempo a prepararse
       const mult = (boss ? 0.7 + 0.3 * inside : 1) * (elite ? 2.2 : 1);   // el jefe escala con el grupo
       m.maxHp = m.hp = Math.round(m.maxHp * mult);
       this.mobs.push(m);
@@ -69,8 +71,8 @@ const PvE = {
     if (k === 0) for (let n = 0; n < 7; n++) add(D.mobs[n % D.mobs.length], D.lv, false, false);
     else if (k === 1) for (let n = 0; n < 6; n++) add(D.mobs[n % D.mobs.length], D.lv + 2, false, n < 2);
     else add(D.boss, D.bossLv, true, false);
-    this.dg.spawned = k;
-    Sim.feed(k === 2 ? `👑 ¡Apareció ${WORLD.MOBS[D.boss].n}!` : `⚔️ ¡Sala ${k + 1}: a pelear!`);
+    this.dg.spawned = k; this.dg.wake = this.time + CONFIG.DUNGEON_WAIT;
+    Sim.feed(k === 2 ? `👑 ¡Apareció ${WORLD.MOBS[D.boss].n}! Despierta en ${CONFIG.DUNGEON_WAIT} s` : `⚔️ Sala ${k + 1}: ¡prepárense! (${CONFIG.DUNGEON_WAIT} s)`);
   },
   updateDungeon(dt, ps) {
     const dg = this.dg; if (!dg) return;
@@ -109,7 +111,7 @@ const PvE = {
   },
 
   // ---------- Daño a monstruos ----------
-  dmgOf(p, mult) { return WORLD.playerDmg(p.lv, p.gs, mult) * (p.buff[1] > 0 ? 1.5 : 1); },
+  dmgOf(p, mult) { return WORLD.playerDmg(p.lv, p.gs, mult) * (p.buff[1] > 0 ? 1.5 : 1) * (p.cb[0] > 0 ? 1.1 : 1) * (p.cb[3] > 0 ? 1.3 : 1); },
   hurtMob(m, dmg, byId, kx = 0, ky = 0) {
     if (m.dead) return;
     m.hp -= dmg; m.contrib[byId] = (m.contrib[byId] || 0) + dmg;
@@ -122,10 +124,14 @@ const PvE = {
     m.dead = true; m.respawn = m.boss ? 90 : 20; m.slamT = 0;
     Sim.addFx(13, m.x, m.y, m.T.size);
     const xp = WORLD.mobXp(m.T, m.lv);
-    // XP para todos los que le pegaron y están cerca (el que lo mató se lleva todo, los demás 60%)
-    for (const pid in m.contrib) {
-      const p = Sim.players[pid]; if (!p || Math.hypot(p.x - m.x, p.y - m.y) > 1200) continue;
-      const n = Math.round(xp * WORLD.xpMult(m.lv, p.lv) * (pid === byId ? 1 : 0.6));
+    // XP para todos los que le pegaron y están cerca (el que lo mató se lleva todo, los demás 60%).
+    // El grupo del que lo mató también cobra (y le cuenta para las misiones) si está cerca.
+    const got = new Set(Object.keys(m.contrib));
+    const killer0 = Sim.players[byId];
+    if (killer0) for (const q of Sim.mates(killer0, CONFIG.PARTY_RANGE)) got.add(q.id);
+    for (const pid of got) {
+      const p = Sim.players[pid]; if (!p || Math.hypot(p.x - m.x, p.y - m.y) > CONFIG.PARTY_RANGE) continue;
+      const n = Math.round(xp * WORLD.xpMult(m.lv, p.lv) * (pid === byId ? 1 : p.party && killer0 && p.party === killer0.party ? 0.75 : 0.6));
       Net.sendTo(pid, { t: 'xp', n, why: m.boss ? 'boss' : 'kill', zone: m.zone, boss: m.boss, mob: m.T.n, mt: m.type });
     }
     m.contrib = {};
@@ -186,6 +192,7 @@ const PvE = {
       return;
     }
     const T = m.T;
+    if (m.sleep > 0) { m.sleep -= dt; m.anim = 0; return; }   // recién aparecido: todavía no ataca
     m.atkCd -= dt; m.animT -= dt; if (m.animT <= 0) m.anim = 0;
     // ¿Hay alguien cerca? Si no, el monstruo "duerme" (no gasta)
     let near = false;
@@ -296,6 +303,12 @@ const PvE = {
       // Curarse: rápido en el pueblo, despacio fuera de combate
       if (zi === 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25 * dt);
       else if (this.time - p.lastHurt > 5) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02 * dt);
+      if (p.cb[3] > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.015 * dt);   // 🍃 Bendición Élfica: cura de a poco
+      // Potenciadores del mapa
+      for (let k = Sim.pickups.length - 1; k >= 0; k--) {
+        const u = Sim.pickups[k];
+        if (Math.hypot(u.x - p.x, u.y - p.y) < CONFIG.PICKUP.radius + 6) { Sim.pickups.splice(k, 1); Sim.grantPickup(p, u.ty); }
+      }
       // Embestida: daña al monstruo que choca (una vez por embestida)
       const dashing = p.cd > CONFIG.DASH.cd * Sim.cdr(p) - 0.35;
       if (dashing && p.dashHit !== p.lastDashT) for (const m of this.mobs) {
@@ -307,6 +320,7 @@ const PvE = {
         if (p.fly <= 0 && !DUNGEON.walkable(p.x, p.y)) this.die(p, null, '🕳️ se cayó al vacío');
       } else if (p.fly <= 0 && Math.hypot(p.x, p.y) > WORLD.R) this.die(p, null);
     }
+    this.updatePickups(dt, ps);
     for (const m of this.mobs) this.updateMob(m, dt, ps);
     this.updateShots(ps, dt);
     Sim.updateUlts(dt);
@@ -322,6 +336,27 @@ const PvE = {
       }
     }
     Sim.broadcast(ps);
+  },
+
+  // ---------- Potenciadores en el mundo: aparecen cerca de los jugadores que están afuera del pueblo ----------
+  pickT: 2,
+  updatePickups(dt, ps) {
+    const A = CONFIG.ADV_PICKUPS;
+    for (const u of Sim.pickups) u.life -= dt;
+    // se van si nadie está cerca o si pasó mucho tiempo
+    Sim.pickups = Sim.pickups.filter(u => u.life > 0 && ps.some(p => Math.hypot(p.x - u.x, p.y - u.y) < 2500));
+    this.pickT -= dt; if (this.pickT > 0) return;
+    this.pickT = A.every[0] + Math.random() * (A.every[1] - A.every[0]);
+    const out = ps.filter(p => p.alive && WORLD.zoneIndex(p.x, p.y) > 0 || p.alive && WORLD.inDungeon(p.x));
+    if (!out.length || Sim.pickups.length >= A.max) return;
+    const p = out[Math.floor(Math.random() * out.length)];
+    if (Sim.pickups.filter(u => Math.hypot(u.x - p.x, u.y - p.y) < 900).length >= A.per) return;
+    for (let tries = 0; tries < 8; tries++) {
+      const a = Math.random() * Math.PI * 2, d = 200 + Math.random() * 450, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+      const ok = WORLD.inDungeon(p.x) ? DUNGEON.walkable(x, y) && DUNGEON.walkable(x + 30, y) && DUNGEON.walkable(x - 30, y)
+                                      : WORLD.zoneIndex(x, y) > 0 && Math.hypot(x, y) < WORLD.R - 100;
+      if (ok) { Sim.pickups.push({ x, y, ty: Math.floor(Math.random() * POWERUPS.length), life: A.life }); return; }
+    }
   },
 
   // Monstruos cerca de una posición, en formato compacto para la red
