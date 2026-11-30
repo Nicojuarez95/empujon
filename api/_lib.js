@@ -64,6 +64,16 @@ export async function ensureSchema() {
       // Tienda, misiones y comercio
       await sql`alter table empujon_players add column if not exists potions integer not null default 0`;
       await sql`alter table empujon_players add column if not exists last_quest timestamptz`;
+      // Joyas, recuperación de cuenta y ranking semanal
+      await sql`alter table empujon_players add column if not exists gems integer not null default 0`;
+      await sql`alter table empujon_players add column if not exists last_dgem timestamptz`;
+      await sql`alter table empujon_players add column if not exists recovery_hash text`;
+      await sql`alter table empujon_players add column if not exists recover_at timestamptz`;
+      await sql`alter table empujon_players add column if not exists week_id integer not null default 0`;
+      await sql`alter table empujon_players add column if not exists week_xp integer not null default 0`;
+      await sql`alter table empujon_players add column if not exists prev_week_id integer not null default 0`;
+      await sql`alter table empujon_players add column if not exists prev_week_xp integer not null default 0`;
+      await sql`alter table empujon_players add column if not exists prize_week integer not null default 0`;
       await sql`create table if not exists empujon_trades (
         id bigserial primary key,
         from_id bigint not null references empujon_players(id) on delete cascade,
@@ -105,7 +115,7 @@ export function readBody(req) {
   if (typeof req.body === 'string') { try { return JSON.parse(req.body); } catch { return {}; } }
   return req.body;
 }
-const SLOTS = ['back', 'charm', 'hat'];
+const SLOTS = ['back', 'charm', 'hat', 'pet'];
 export function cleanEq(eq) {
   const out = {};
   for (const s of SLOTS) if (eq && typeof eq[s] === 'string' && eq[s].length <= 20) out[s] = eq[s];
@@ -113,7 +123,23 @@ export function cleanEq(eq) {
 }
 export const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.trunc(Number(v) || 0)));
 // Lo que se le muestra al jugador (nunca la contraseña)
-export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {}, gold: r.gold || 0, potions: r.potions || 0 });
+export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {}, gold: r.gold || 0,
+                                     potions: r.potions || 0, gems: r.gems || 0, hasRecovery: !!r.recovery_hash });
+// Semana del ranking: empieza el lunes a las 00:00 (hora de Argentina, UTC-3)
+export const weekId = (t = Date.now()) => Math.floor((t / 1000 - 4 * 86400 - 3 * 3600) / (7 * 86400));
+// Puntos de la semana anterior de cada jugador (para el premio del top 3)
+export const lastWeekTop = async w => sql`
+  select id, username, case when week_id = ${w} then week_xp when prev_week_id = ${w} then prev_week_xp else 0 end as pts
+  from empujon_players
+  where (week_id = ${w} and week_xp > 0) or (prev_week_id = ${w} and prev_week_xp > 0)
+  order by pts desc, id asc limit 3`;
+// Código de recuperación: 10 letras y números fáciles de leer (sin 0/O ni 1/I)
+export function newRecoveryCode() {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = '';
+  const r = new Uint32Array(10); globalThis.crypto.getRandomValues(r);
+  for (const x of r) s += a[x % a.length];
+  return s.slice(0, 5) + '-' + s.slice(5);
+}
 // Inventario del jugador, en el formato que usa el juego
 export async function loadItems(playerId) {
   const rows = await sql`select id, slot, base, tier, plus, equipped from empujon_items where player_id = ${playerId} order by tier desc, plus desc, id`;

@@ -247,3 +247,17 @@ body.touch #buffs { top:150px; font-size:15px; }
   body.touch #zoneban small { font-size:12px; }
   body.touch #npcBtn { top:30%; padding:8px 16px; font-size:15px; }
 }
+
+/* ---------- Logros, cuenta, sets, frases rápidas ---------- */
+.achbar { height:6px; background:#2a2140; border-radius:4px; overflow:hidden; }
+.achbar i { display:block; height:100%; background:linear-gradient(90deg,#ffb02e,#ffd43b); }
+.qrow.achdone { opacity:.75; outline:1px solid rgba(105,219,124,.5); }
+.rcode { font:900 26px ui-monospace,monospace; letter-spacing:3px; text-align:center; background:#0f0a14; border:2px dashed #ffd43b; color:#ffd43b;
+         border-radius:12px; padding:12px; margin:10px 0; user-select:all; -webkit-user-select:all; }
+#panelBody input { text-transform:none; }
+#invSet { font-size:13px; font-weight:700; color:var(--muted); margin:0 0 10px; text-align:center; }
+#invSet.on { text-shadow:0 0 8px currentColor; }
+#emoBar button.qc { font-size:13px; font-weight:700; background:#3b2d48; color:var(--text); padding:6px 10px; width:auto; margin:0; }
+.rkh { font-size:12px; color:#ffd43b; margin:6px 0 2px; }
+#rankPanel button { margin-top:6px; }
+#btnMode[hidden] { display:none; }

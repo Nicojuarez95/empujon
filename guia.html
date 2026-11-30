@@ -146,7 +146,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
       <span class="muted">empujon-juego.vercel.app</span>
     </div>
     <ul class="facts">
-      <li>Hasta 8 jugadores</li><li>Celular y PC</li><li>4 clases</li><li>Niveles 1–20</li><li>5 zonas</li><li>3 mazmorras</li>
+      <li>Hasta 8 jugadores</li><li>Celular y PC</li><li>4 clases</li><li>Niveles 1–30</li><li>7 zonas</li><li>5 mazmorras</li><li>20 logros</li>
     </ul>
     <nav class="toc" aria-label="Secciones">
       <a href="#basico">Lo básico</a><a href="#clases">Clases</a><a href="#niveles">Niveles</a><a href="#objetos">Objetos</a>
@@ -165,7 +165,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     <li><b>Salas con código de 4 letras.</b> Uno crea la sala y pasa el código o el link con el botón <b>Invitar</b>.</li>
     <li>El celular que crea la sala hace de servidor: conviene que la cree el que tenga mejor celu y que no salga de la app mientras juegan.</li>
     <li>Funciona con WiFi o con datos móviles, estén juntos o cada uno en su casa.</li>
-    <li><b>Chat de voz</b> integrado y <b>8 emoticones</b> que aparecen arriba de tu personaje.</li>
+    <li><b>Chat de voz</b> integrado, <b>8 emoticones</b> y <b>10 frases rápidas</b> ("¡Ayuda!", "Vamos al jefe"...) con el botón 😀💬. Aparecen arriba de tu personaje y en el chat de la partida.</li>
     <li><b>Música épica de fantasía</b> (tranquila en el menú, intensa en la pelea) y <b>efectos de sonido</b> para habilidades, golpes, potenciadores y KOs. Se apagan por separado.</li>
     <li><b>Menú de pausa ☰:</b> volver a la partida, inventario, comerciar, música y sonido, o salir al menú principal. Si salís, podés volver a la misma sala.</li>
   </ul>
@@ -173,7 +173,8 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
   <ul>
     <li>Podés jugar <b>como invitado</b>: el progreso queda guardado en tu celular.</li>
     <li>Con <b>cuenta</b> (usuario y contraseña) tu nivel, objetos y monedas se guardan en la nube y los ves desde cualquier dispositivo. Al crearla se lleva el progreso que tenías como invitado.</li>
-    <li><b>Ranking 🏆</b> con los 20 jugadores de más experiencia.</li>
+    <li>Al crear la cuenta te da un <b>código de recuperación</b>: guardalo. Si te olvidás la contraseña, tocá "¿Te olvidaste la contraseña?" y con el código ponés una nueva. Desde <b>🔑 Cuenta</b> podés cambiar la contraseña o generar otro código.</li>
+    <li><b>Ranking 🏆</b> con los 20 jugadores de más experiencia, y <b>📅 Ranking semanal</b>: el top 3 de cada semana (de lunes a domingo) cobra un cofre dorado, 3 💎 joyas y 500 🪙.</li>
   </ul>
 </section>
 
@@ -196,12 +197,16 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
 
 <section id="niveles">
   <h2>Niveles y experiencia</h2>
-  <p>Se sube del nivel 1 al 20. Cada nivel pide más experiencia que el anterior.</p>
+  <p>Se sube del nivel 1 al 30. Cada nivel pide más experiencia que el anterior.</p>
   <div class="grid">
     <div class="card"><h3>En la Arena</h3><p>Empujar rivales, hacer KO (+40), ganar la ronda (+60), agarrar potenciadores y sobrevivir.</p></div>
     <div class="card"><h3>En la Aventura</h3><p>Derrotar monstruos y jefes, completar mazmorras y entregar misiones.</p></div>
   </div>
-  <p>Las <b>monedas 🪙</b> salen de la experiencia (la mitad de lo que ganás). Subiendo de nivel también se desbloquean cosméticos: <b>Cuernos</b> en el Nv 4, <b>Aureola</b> en el Nv 8 y <b>Corona</b> en el Nv 10.</p>
+  <p>Las <b>monedas 🪙</b> salen de la experiencia (la mitad de lo que ganás). Subiendo de nivel también se desbloquean cosméticos: <b>Cuernos</b> (Nv 4), <b>Aureola</b> (Nv 8), <b>Corona</b> (Nv 10), <b>Corona de hielo</b> (Nv 22) y <b>Corona de fuego</b> (Nv 30).</p>
+  <h3>Mascotas</h3>
+  <p>Te siguen flotando al lado y te dan más experiencia y monedas: 🐤 Pollito (Nv 4, +5%), 🐱 Gatito (Nv 9, +8%), 🐲 Dragoncito (Nv 15, +12%), 🦉 Búho sabio (Nv 21, +16%) y 🦄 Unicornio (Nv 27, +20%). Se eligen en el menú, debajo de los sombreros.</p>
+  <h3>🏅 Logros</h3>
+  <p>20 metas para ir completando (derrotar monstruos y jefes, completar mazmorras, mejorar a +15, llegar a nivel 30, ganar en la Arena...). Cada una da experiencia. Están en el menú y en ☰.</p>
 </section>
 
 <section id="objetos">
@@ -229,7 +234,9 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     <span class="risk"></span><span class="risk"></span><span class="risk"></span><span class="risk"></span><span class="risk"></span><span class="risk"></span><span class="risk"></span><span class="risk"></span><span class="risk"></span>
   </div>
   <div class="upg-legend"><span>+0 a +6: siempre sale bien</span><span>+7 a +15: de 60% a 15%</span></div>
-  <p>Desde +7, si la mejora falla el objeto baja un nivel. A partir de <b>+4, +7, +10 y +13</b> brilla cada vez más, y en +13 el brillo es arcoíris.</p>
+  <p>Desde +7 cada mejora pide una <b>💎 Joya del Alma</b> (salen de jefes y mazmorras, del premio semanal o se compran al Mercader) y, si falla, el objeto baja un nivel. A partir de <b>+4, +7, +10 y +13</b> brilla cada vez más, y en +13 el brillo es arcoíris.</p>
+  <h3>Sets</h3>
+  <p>Con 3 o 4 piezas (arma, armadura, botas y anillo) Raras o mejores ganás un bonus extra a todo: Set del Explorador (Raro), del Campeón (Épico), del Dragón (Legendario) y de los Dioses (Mítico). Con las 4 piezas el bonus es el doble y además recargás más rápido.</p>
   <h3>De dónde salen</h3>
   <ul>
     <li>Al ganar una ronda de Arena (seguro) y con más chances por cada KO.</li>
@@ -241,7 +248,12 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
 
 <section id="arena">
   <h2>⚔️ Modo Arena</h2>
-  <p>Todos sobre una plataforma rodeada de lava. Hay que empujar a los demás afuera; <b>el último en pie gana la ronda</b>. A los 8 segundos la lava empieza a avanzar y la plataforma se achica.</p>
+  <p>Todos sobre una plataforma rodeada de lava. A los 8 segundos la lava empieza a avanzar y la plataforma se achica. El anfitrión elige el modo antes de empezar:</p>
+  <ul>
+    <li><b>⚔️ Todos contra todos:</b> el último en pie gana.</li>
+    <li><b>🔴🔵 Por equipos:</b> rojos contra azules (2 contra 2, 4 contra 4...). Entre compañeros no se empujan. Gana el equipo que quede en pie.</li>
+    <li><b>👑 Rey de la colina:</b> hay un círculo dorado en el medio. Quedate solo adentro para sumar segundos; el primero en llegar a 30 gana. Si te caés, volvés a los 3 segundos.</li>
+  </ul>
   <div class="grid">
     <div class="card"><h3>⚡ Velocidad</h3><p>Te movés mucho más rápido.</p></div>
     <div class="card"><h3>💪 Fuerza</h3><p>Tus empujones mandan más lejos.</p></div>
@@ -263,6 +275,8 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
         <tr><td>🐸 Pantano</td><td>6–10</td><td>Arañas, esqueletos arqueros</td><td>Señor de los Huesos (Nv 11)</td></tr>
         <tr><td>🏜️ Desierto</td><td>11–15</td><td>Escorpiones, gólems de arena</td><td>Escorpión Emperador (Nv 16)</td></tr>
         <tr><td>🌋 Volcán</td><td>16–20</td><td>Demonios, gólems de lava</td><td>Dragón de Lava (Nv 22)</td></tr>
+        <tr><td>❄️ Tundra helada</td><td>21–25</td><td>Lobos de hielo, yetis, arqueros de hielo</td><td>Gigante de Escarcha (Nv 26)</td></tr>
+        <tr><td>🏚️ Ciudad en ruinas</td><td>26–30</td><td>Espectros, caballeros caídos</td><td>Rey Caído (Nv 32)</td></tr>
       </tbody>
     </table>
   </div>
@@ -271,6 +285,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     <li>Los jefes marcan un <b>círculo rojo</b> antes de un golpe fuerte (salí de ahí) y tiran ráfagas de proyectiles.</li>
     <li>Barra de vida y números de daño. Si morís, reaparecés en el pueblo.</li>
     <li>Cartel al entrar a cada zona y minimapa del mundo.</li>
+    <li><b>🚨 Eventos:</b> cada 5 a 7 minutos aparece el <b>Coloso Ancestral</b>, un jefe gigante, en la zona de algún jugador. Avisa a toda la sala y se marca en el minimapa. Es más fuerte cuantos más jugadores haya, y todos los que le pegan cobran botín de jefe.</li>
     <li>También aparecen potenciadores (⚡💪🔄🛡️) cerca tuyo mientras explorás.</li>
   </ul>
 </section>
@@ -280,15 +295,15 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
   <div class="grid">
     <div class="card">
       <h3>🛒 Mercader</h3>
-      <p>Poción · 30 🪙 (cura 40%)<br>Cofre misterioso · 250 🪙<br>Cofre dorado · 900 🪙 (Raro o mejor)</p>
+      <p>Poción · 30 🪙 (cura 40%)<br>Cofre misterioso · 250 🪙<br>Cofre dorado · 900 🪙 (Raro o mejor)<br>Joya del Alma · 1500 🪙</p>
     </div>
     <div class="card">
       <h3>📜 Capitán</h3>
-      <p>13 misiones repetibles, hasta 3 a la vez. Las de jefes y mazmorras dan cofres.</p>
+      <p>21 misiones repetibles, hasta 3 a la vez. Las de jefes, mazmorras y el Coloso dan cofres.</p>
     </div>
     <div class="card">
       <h3>🌀 Portal</h3>
-      <p>Viaje rápido a cada zona y entrada a las mazmorras: Cripta Olvidada (Nv 5+), Fortaleza del Desierto (Nv 12+) y Abismo de Fuego (Nv 18+).</p>
+      <p>Viaje rápido a cada zona y entrada a las mazmorras: Cripta Olvidada (Nv 5+), Fortaleza del Desierto (Nv 12+), Abismo de Fuego (Nv 18+), Ciudadela Helada (Nv 23+) y Trono del Rey Caído (Nv 28+).</p>
     </div>
   </div>
 </section>
@@ -298,7 +313,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
   <p>Tres salas flotantes en orden: primero una oleada de monstruos, después enemigos de élite y al final el jefe. Al entrar a cada sala los monstruos tardan 3 segundos en despertar, así se preparan. La puerta a la siguiente sala se abre cuando limpian la actual.</p>
   <ul>
     <li>El jefe se hace más fuerte cuantos más jugadores entren.</li>
-    <li>Todos los que participan reciben recompensa.</li>
+    <li>Todos los que participan reciben recompensa, y además 💎 2 o 3 Joyas del Alma.</li>
     <li>Al terminar aparece un portal para volver al pueblo.</li>
   </ul>
 </section>
@@ -330,7 +345,7 @@ footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
     </div>
     <div class="card">
       <h3>Compu</h3>
-      <p><kbd>WASD</kbd> o flechas moverse · <kbd>Espacio</kbd> embestir · <kbd>Q</kbd> sísmico · <kbd>E</kbd> habilidad · <kbd>G</kbd> mejora · <kbd>R</kbd> definitiva · <kbd>F</kbd> volar · <kbd>H</kbd> poción · <kbd>T</kbd> hablar · <kbd>P</kbd> grupo · <kbd>1</kbd>–<kbd>8</kbd> emoticones · <kbd>Esc</kbd> menú</p>
+      <p><kbd>WASD</kbd> o flechas moverse · <kbd>Espacio</kbd> embestir · <kbd>Q</kbd> sísmico · <kbd>E</kbd> habilidad · <kbd>G</kbd> mejora · <kbd>R</kbd> definitiva · <kbd>F</kbd> volar · <kbd>H</kbd> poción · <kbd>T</kbd> hablar · <kbd>P</kbd> grupo · <kbd>1</kbd>–<kbd>8</kbd> emoticones · botón 😀💬 frases rápidas · <kbd>Esc</kbd> menú</p>
     </div>
   </div>
 </section>

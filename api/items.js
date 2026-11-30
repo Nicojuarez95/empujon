@@ -1,7 +1,7 @@
 // POST /api/items { action, id?, won?, kos? }
 //   loot    → botín al terminar una ronda (el servidor tira el dado)
 //   equip / unequip / upgrade / sell → manejar el inventario
-import { route, readBody, ensureSchema, sql, tx, userIdFrom, loadItems, clampInt, HttpError } from './_lib.js';
+import { route, readBody, ensureSchema, sql, tx, userIdFrom, loadItems, clampInt, weekId, lastWeekTop, HttpError } from './_lib.js';
 import '../js/items.js';
 const IC = globalThis.ItemsCore;
 const LOOT_COOLDOWN = 35; // segundos mínimos entre botines (una ronda dura más que eso)
@@ -32,7 +32,7 @@ export default route(['POST'], async req => {
     }
   } else if (b.action === 'pveloot') {
     // Botín de monstruos (modo Aventura). Límite: uno cada 12 s, y de jefe uno cada 80 s.
-    const zone = clampInt(b.zone, 1, 4), boss = !!b.boss;
+    const zone = clampInt(b.zone, 1, 6), boss = !!b.boss;
     const ok = boss
       ? await sql`update empujon_players set last_boss = now() where id = ${pid} and (last_boss is null or last_boss < now() - interval '80 seconds') returning id`
       : await sql`update empujon_players set last_pve = now() where id = ${pid} and (last_pve is null or last_pve < now() - interval '12 seconds') returning id`;
@@ -43,16 +43,39 @@ export default route(['POST'], async req => {
       if (n >= IC.MAX_ITEMS) { out.soldFull = IC.sellValue(it); await sql`update empujon_players set gold = gold + ${out.soldFull} where id = ${pid}`; }
       else { const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`; it.id = Number(row.id); }
       out.item = it;
+      // Los jefes a veces sueltan una 💎 Joya del Alma
+      if (boss && Math.random() < 0.4) { await sql`update empujon_players set gems = least(gems + 1, 999) where id = ${pid}`; out.gemDrop = 1; }
     }
+  } else if (b.action === 'dungeongem') {
+    // Recompensa por completar una mazmorra: joyas (una vez cada 2 minutos)
+    const n = 1 + clampInt(b.d, 0, 4) >= 3 ? 3 : 2;
+    const ok = await sql`update empujon_players set last_dgem = now(), gems = least(gems + ${n}, 999)
+      where id = ${pid} and (last_dgem is null or last_dgem < now() - interval '2 minutes') returning id`;
+    out.gemDrop = ok.length ? n : 0;
+  } else if (b.action === 'weeklyprize') {
+    // Premio para el top 3 de la semana pasada: cofre dorado, 3 joyas y 500 monedas (una vez)
+    const w = weekId() - 1, top = await lastWeekTop(w);
+    const pos = top.findIndex(r => Number(r.id) === pid);
+    if (pos < 0) throw new HttpError(400, 'No quedaste en el top 3 de la semana pasada');
+    const ok = await sql`update empujon_players set prize_week = ${w}, gems = least(gems + 3, 999), gold = gold + 500
+      where id = ${pid} and prize_week < ${w} returning id`;
+    if (!ok.length) throw new HttpError(400, 'Ya cobraste el premio de esta semana');
+    const it = IC.roll(2.5); it.t = Math.max(2, it.t);
+    const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
+    if (n < IC.MAX_ITEMS) { const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`; it.id = Number(row.id); }
+    out.item = it; out.place = pos + 1;
   } else if (b.action === 'list') {
     // solo devuelve el inventario (ver abajo)
   } else if (b.action === 'buy') {
     // Tienda del Mercader (precios iguales a SHOP en js/world.js)
-    const PRICES = { potion: 30, chest: 250, goldchest: 900 }, price = PRICES[b.what];
+    const PRICES = { potion: 30, chest: 250, goldchest: 900, gem: 1500 }, price = PRICES[b.what];
     if (!price) throw new HttpError(400, 'Eso no se vende');
     if (b.what === 'potion') {
       const ok = await sql`update empujon_players set gold = gold - ${price}, potions = potions + 1 where id = ${pid} and gold >= ${price} and potions < 20 returning id`;
       if (!ok.length) throw new HttpError(400, 'No te alcanza (o ya tenés 20 pociones)');
+    } else if (b.what === 'gem') {
+      const ok = await sql`update empujon_players set gold = gold - ${price}, gems = gems + 1 where id = ${pid} and gold >= ${price} and gems < 999 returning id`;
+      if (!ok.length) throw new HttpError(400, 'No te alcanzan las monedas');
     } else {
       const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
       if (n >= IC.MAX_ITEMS) throw new HttpError(400, 'Tenés el inventario lleno');
@@ -126,9 +149,9 @@ export default route(['POST'], async req => {
       await sql`update empujon_items set equipped = false where id = ${id}`;
     } else if (b.action === 'upgrade') {
       if (it.p >= IC.MAX_PLUS) throw new HttpError(400, 'Ya está al máximo (+15)');
-      const cost = IC.upgradeCost(it);
-      const paid = await sql`update empujon_players set gold = gold - ${cost} where id = ${pid} and gold >= ${cost} returning gold`;
-      if (!paid.length) throw new HttpError(400, 'No te alcanzan las monedas');
+      const cost = IC.upgradeCost(it), gem = IC.needsGem(it) ? 1 : 0;
+      const paid = await sql`update empujon_players set gold = gold - ${cost}, gems = gems - ${gem} where id = ${pid} and gold >= ${cost} and gems >= ${gem} returning gold`;
+      if (!paid.length) throw new HttpError(400, gem ? 'Necesitás monedas y una 💎 Joya del Alma' : 'No te alcanzan las monedas');
       out.success = IC.upgrade(it);
       await sql`update empujon_items set plus = ${it.p} where id = ${id}`;
       out.item = { ...it, id };
@@ -138,8 +161,8 @@ export default route(['POST'], async req => {
       await sql`update empujon_players set gold = gold + ${IC.sellValue(it)} where id = ${pid}`;
     } else throw new HttpError(400, 'Acción desconocida');
   }
-  const [p] = await sql`select gold, potions from empujon_players where id = ${pid}`;
-  return { ...out, gold: p.gold, potions: p.potions, items: await loadItems(pid) };
+  const [p] = await sql`select gold, potions, gems from empujon_players where id = ${pid}`;
+  return { ...out, gold: p.gold, potions: p.potions, gems: p.gems, items: await loadItems(pid) };
 });
 
 // ¿El jugador tiene esos objetos (sin equipar) y esas monedas?

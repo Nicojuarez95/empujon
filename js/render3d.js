@@ -72,7 +72,7 @@ const Render = {
     this.pmeshes = {};
     this.shadowGeo = new THREE.CircleGeometry(PR, 24);
     this.shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35 });
-    this.shotPools = [[], [], [], [], []];
+    this.shotPools = SHOTS.map(() => []);
     this.pickPool = [];
     this.effects = [];
     this.camPos = new THREE.Vector3(0, 700, 600); this.camLook = new THREE.Vector3();
@@ -106,6 +106,15 @@ const Render = {
     const weaponTip = gear.weapon ? addWeapon(body, gear.weapon) : null;
     const wings = gear.wings ? addWings(body, gear.wings) : null;
     g.add(body);
+    // Mascota: flota al lado tuyo
+    const PET = p.pet && p.pet !== 'none' ? ITEMS.pet.find(x => x.id === p.pet) : null;
+    const pet = PET ? textSprite(PET.e, 64, 0.4) : null;
+    if (pet) { pet.position.set(-30, 32, -18); g.add(pet); }
+    // Arena por equipos: anillo rojo o azul en el piso
+    if (p.team >= 0) {
+      const tr = new THREE.Mesh(new THREE.RingGeometry(PR + 11, PR + 17, 32), new THREE.MeshBasicMaterial({ color: p.team ? '#4dabff' : '#ff4d4d' }));
+      tr.rotation.x = -Math.PI / 2; tr.position.y = 1.1; g.add(tr);
+    }
     const sh = new THREE.Mesh(this.shadowGeo, this.shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.9; g.add(sh);
     if (p.i === S.myId) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(PR + 5, PR + 9, 32), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
@@ -117,7 +126,7 @@ const Render = {
       new THREE.MeshBasicMaterial({ color: '#9b8cff', transparent: true, opacity: 0.25, depthWrite: false }));
     shield.position.y = 24; shield.visible = false; g.add(shield);
     this.scene.add(g);
-    return { g, body, torso, sh, aura, shield, wings, weaponTip, armorMats, gear, x: p.x, y: p.y, name: null, nameKey: '', emo: null, emoKey: -1,
+    return { g, body, torso, sh, aura, shield, wings, weaponTip, armorMats, gear, pet, x: p.x, y: p.y, name: null, nameKey: '', emo: null, emoKey: -1,
              buffSpr: null, buffKey: '', trailT: 0, key: playerKey(p), lift: 0, gearKey: '', gfx: null };
   },
   removePlayer(id) {
@@ -203,6 +212,9 @@ const Render = {
     } else if (ty === 3) {     // flecha de hueso (monstruos)
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 30, 6), mat('#e8e2d0')); shaft.rotation.x = Math.PI / 2; g.add(shaft);
       const tip = new THREE.Mesh(new THREE.ConeGeometry(4, 9, 6), new THREE.MeshBasicMaterial({ color: '#7b2cbf' })); tip.rotation.x = Math.PI / 2; tip.position.z = 18; g.add(tip);
+    } else if (ty === 5) {     // esquirla de hielo (monstruos)
+      const c = new THREE.Mesh(new THREE.OctahedronGeometry(9, 0), new THREE.MeshBasicMaterial({ color: '#bfeaff' })); c.scale.set(0.7, 0.7, 1.8); g.add(c);
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(16, 12, 8), new THREE.MeshBasicMaterial({ color: '#4dc3ff', transparent: true, opacity: 0.3 })));
     } else if (ty === 4) {     // bola de fuego oscura (monstruos)
       g.add(new THREE.Mesh(new THREE.SphereGeometry(12, 14, 10), new THREE.MeshBasicMaterial({ color: '#ff3d00' })));
       g.add(new THREE.Mesh(new THREE.SphereGeometry(21, 14, 10), new THREE.MeshBasicMaterial({ color: '#5a0000', transparent: true, opacity: 0.45 })));
@@ -335,6 +347,14 @@ const Render = {
     this.lavaTexBig.offset.copy(this.lavaTex.offset);
     const adv = view.mode === 'adventure';
     if (adv) RenderWorld.show(this, now, dt); else { RenderWorld.hide(this); this.updateRing(view.r); }
+    // Rey de la colina: círculo dorado en el medio
+    if (!this.hill) {
+      this.hill = new THREE.Mesh(new THREE.RingGeometry(Sim.HILL_R - 8, Sim.HILL_R, 64), new THREE.MeshBasicMaterial({ color: '#ffd43b', transparent: true, opacity: 0.8 }));
+      this.hillFill = new THREE.Mesh(new THREE.CircleGeometry(Sim.HILL_R, 64), new THREE.MeshBasicMaterial({ color: '#ffd43b', transparent: true, opacity: 0.12 }));
+      for (const h of [this.hill, this.hillFill]) { h.rotation.x = -Math.PI / 2; h.position.y = 2; this.arenaGroup.add(h); }
+    }
+    this.hill.visible = this.hillFill.visible = !adv && ARENA_MODES[view.am || 0].id === 'king';
+    if (this.hill.visible) this.hillFill.material.opacity = 0.1 + Math.sin(now / 300) * 0.05;
 
     // Jugadores
     const seen = new Set();
@@ -393,15 +413,19 @@ const Render = {
       if (nameKey !== m.nameKey) { disposeSprite(m.name); m.name = textSprite(nameKey, 40, 0.45); m.name.position.y = 86; m.g.add(m.name); m.nameKey = nameKey; }
       if (p.e !== m.emoKey) {
         disposeSprite(m.emo); m.emo = null; m.emoKey = p.e;
-        if (p.e >= 0) { m.emo = textSprite(EMOTES[p.e], 72, 0.5); m.emo.position.y = 142; m.g.add(m.emo); }
+        if (p.e >= 0) {
+          const phrase = p.e >= EMOTES.length;   // frase rápida o emoticón
+          m.emo = textSprite(phrase ? '💬 ' + QUICK[p.e - EMOTES.length] : EMOTES[p.e], phrase ? 36 : 72, 0.5); m.emo.position.y = phrase ? 128 : 142; m.g.add(m.emo);
+        }
       }
+      if (m.pet) { m.pet.position.x = -30 + Math.sin(now / 700) * 6; m.pet.position.y = 32 + Math.sin(now / 260) * 5; }
       if (p.i === S.myId) me = p;
       if (p.a && !follow) follow = p;
     }
     for (const id in this.pmeshes) if (!seen.has(id)) this.removePlayer(id);
 
     // Proyectiles (se extrapolan entre actualizaciones para que se vean fluidos)
-    const ex = Math.min(0.12, (now - S.viewTime) / 1000), used = [0, 0, 0, 0, 0];
+    const ex = Math.min(0.12, (now - S.viewTime) / 1000), used = SHOTS.map(() => 0);
     for (const s of view.s) {
       const pool = this.shotPools[s[2]]; if (!pool) continue;
       const g = pool[used[s[2]]] || (pool[used[s[2]]] = this.makeShot(s[2])); used[s[2]]++;
@@ -511,6 +535,11 @@ function addHat(g, hat, cls) {
     const gold = new THREE.MeshLambertMaterial({ color: '#ffc928', emissive: '#5a3c00' });
     addPart(g, new THREE.CylinderGeometry(10, 10, 7, 16, 1, true), gold, 0, top, 0);
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; addPart(g, new THREE.ConeGeometry(2.6, 7, 6), gold, Math.cos(a) * 9, top + 6, Math.sin(a) * 9); }
+  } else if (hat === 'icecrown' || hat === 'firecrown') {
+    const ice = hat === 'icecrown', c = ice ? '#bfeaff' : '#ff6a00';
+    const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.6, transparent: true, opacity: 0.9 });
+    addPart(g, new THREE.TorusGeometry(10, 2, 6, 20), m, 0, top, 0, Math.PI / 2);
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; addPart(g, new THREE.ConeGeometry(2.4, 10 + (k % 2) * 6, 5), m, Math.cos(a) * 9, top + 7, Math.sin(a) * 9); }
   }
 }
 // ---------- Objetos equipados (se ven en el personaje) ----------
@@ -523,7 +552,7 @@ function parseGear(arr) {
   });
   return out;
 }
-function playerKey(p) { return [p.cl, p.c, p.hat, (p.gear || []).join(',')].join('|'); }
+function playerKey(p) { return [p.cl, p.c, p.hat, p.pet, p.team, (p.gear || []).join(',')].join('|'); }
 // Material del color del tier; brilla un poco más cuanto más mejorado
 function tierMat(it, extra = 0) {
   const c = new THREE.Color(it.color);

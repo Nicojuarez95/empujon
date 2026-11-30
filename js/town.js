@@ -41,7 +41,7 @@ const Quests = {
   onDungeon() { this.progress(q => q.dungeon); },
   async claim(q) {
     delete this.active[q.id]; this.done[q.id] = (this.done[q.id] || 0) + 1; this.save();
-    UI.gainXp(q.xp, 'quest');
+    UI.gainXp(q.xp, 'quest'); Ach.bump('quests');
     UI.toast(`📜 Recompensa: +${q.xp} XP y ${Math.floor(q.xp / 2)} 🪙`, 'level');
     if (q.chest) await Inventory.questChest();
     Panel.refresh();

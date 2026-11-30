@@ -50,6 +50,21 @@ const RenderWorld = {
         g.strokeStyle = '#ff5a00'; g.lineWidth = 2; g.shadowColor = '#ff8a00'; g.shadowBlur = 6;
         for (let i = 0; i < 5; i++) { g.beginPath(); let x = Math.random() * s, y = Math.random() * s; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (Math.random() - 0.5) * 40; y += (Math.random() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); }
       },
+      snow: (g, s) => {
+        g.fillStyle = '#e4eef7'; g.fillRect(0, 0, s, s);
+        for (let i = 0; i < 600; i++) { g.fillStyle = Math.random() < 0.5 ? '#f6fbff' : '#cddbea'; g.fillRect(Math.random() * s, Math.random() * s, 3, 2); }
+        for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(150,200,240,.45)'; g.beginPath(); g.ellipse(Math.random() * s, Math.random() * s, 14 + Math.random() * 16, 6 + Math.random() * 8, Math.random() * 3, 0, 7); g.fill(); }
+      },
+      ruins: (g, s) => {
+        g.fillStyle = '#4a4552'; g.fillRect(0, 0, s, s);
+        for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+          if (Math.random() < 0.25) continue;
+          const l = 70 + Math.random() * 30; g.fillStyle = `rgb(${l},${l - 4},${l + 8})`; g.fillRect(x * 32 + 2, y * 32 + 2, 28, 28);
+        }
+        g.strokeStyle = 'rgba(20,15,25,.6)'; g.lineWidth = 2;
+        for (let i = 0; i < 4; i++) { g.beginPath(); let x = Math.random() * s, y = Math.random() * s; g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += (Math.random() - 0.5) * 30; y += (Math.random() - 0.5) * 30; g.lineTo(x, y); } g.stroke(); }
+        for (let i = 0; i < 40; i++) { g.fillStyle = '#5f7a3a'; g.fillRect(Math.random() * s, Math.random() * s, 2, 3); }
+      },
     }[kind];
     return canvasTex(128, paint);
   },
@@ -87,6 +102,10 @@ const RenderWorld = {
     inst(D.rock, [[new THREE.DodecahedronGeometry(22, 0), L('#7a7470'), 10, 1, 0.7]]);
     inst(D.cactus, [[new THREE.CylinderGeometry(7, 8, 56, 7), L('#3f8f4a'), 28], [new THREE.CylinderGeometry(4, 4, 22, 6), L('#3f8f4a'), 34, 1, 1]]);
     inst(D.bones, [[new THREE.TorusGeometry(14, 2.5, 4, 10, Math.PI), L('#efe6d2'), 8]]);
+    inst(D.icepine, [[new THREE.CylinderGeometry(4, 5, 24, 6), L('#5a3a1e'), 12], [new THREE.ConeGeometry(26, 60, 7), L('#e9f4ff'), 50]]);
+    inst(D.ice, [[new THREE.OctahedronGeometry(20, 0), new THREE.MeshLambertMaterial({ color: '#9fd8ff', emissive: '#1d5a80', emissiveIntensity: 0.4, transparent: true, opacity: 0.85, flatShading: true }), 16, 0.7, 1.6]]);
+    inst(D.pillar, [[new THREE.CylinderGeometry(9, 10, 70, 8), L('#8a8494'), 35], [new THREE.BoxGeometry(26, 8, 26), L('#77707f'), 72]]);
+    inst(D.rubble, [[new THREE.BoxGeometry(30, 14, 22), L('#6c6675'), 7]]);
     // Pozos de lava del volcán
     this.lavaPoolTex = R.lavaTex.clone(); this.lavaPoolTex.repeat.set(2, 2); this.lavaPoolTex.needsUpdate = true;
     inst(D.lavapool, [[new THREE.CircleGeometry(40, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.lavaPoolTex }), 0.6]]);

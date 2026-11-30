@@ -28,7 +28,18 @@ const UI = {
       b.onclick = () => { Net.sendCtl({ t: 'e', e: i }); this.toggleEmotes(false); };
       $('emoBar').append(b);
     });
+    QUICK.forEach((q, i) => {
+      const b = document.createElement('button'); b.className = 'qc'; b.textContent = q;
+      b.onclick = () => { Net.sendCtl({ t: 'qc', i }); this.toggleEmotes(false); };
+      $('emoBar').append(b);
+    });
     $('btnEmo').onclick = () => this.toggleEmotes($('emoBar').hidden);
+    // Modo de la Arena (lo elige el anfitrión antes de empezar)
+    $('btnMode').onclick = () => { Net.sendCtl({ t: 'amode', m: (Sim.arenaMode + 1) % ARENA_MODES.length }); $('btnMode').blur(); };
+    $('btnAcct').onclick = () => AccountUI.open();
+    $('btnForgot').onclick = () => AccountUI.recover();
+    $('btnAch').onclick = $('pAch').onclick = () => { this.pause(false); Ach.open(); };
+    $('btnWeek').onclick = () => this.showWeekly();
     const sala = new URLSearchParams(location.search).get('sala');
     if (sala) { $('code').value = sala.toUpperCase(); this.status('Elegí tu clase y tocá "Unirse"'); }
 
@@ -125,6 +136,14 @@ const UI = {
   // ---------- Experiencia ----------
   xpBuf: 0, xpTimer: null,
   gainXp(n, why, extra = {}) {
+    const pet = Profile.item('pet');
+    if (pet.xp && why !== 'ach') n = Math.round(n * (1 + pet.xp));   // bonus de la mascota
+    if (why === 'kill' || why === 'boss') { Ach.bump('kills'); if (extra.mt) Ach.bump('kill_' + extra.mt); }
+    if (why === 'boss') Ach.bump('bosses');
+    if (extra.ev) Ach.bump('events');
+    if (why === 'win') Ach.bump('wins');
+    if (why === 'ko') Ach.bump('kos');
+    if (why === 'dungeon') { Ach.dungeon(extra.di | 0); Inventory.dungeonGems(extra.di | 0); }
     Account.record(n, why);
     Inventory.onXp(n, why, extra);
     if (extra.mt) Quests.onKill(extra.mt);
@@ -141,7 +160,7 @@ const UI = {
     if (up) {
       const un = Profile.unlockedAt(up).map(i => i.e + ' ' + i.n).join(', ');
       this.toast(`⭐ ¡Subiste a nivel ${up}!` + (un ? ` Desbloqueaste: ${un} (equipalo en el menú)` : ''), 'level');
-      Net.sendCtl({ t: 'lv', lv: up });
+      Net.sendCtl({ t: 'lv', lv: up }); Ach.bump('level', up, true);
       setTimeout(() => Sfx.play('levelup'), 400);
     }
     this.refreshMenu();
@@ -178,8 +197,8 @@ const UI = {
   cloudStatus(t) { $('cloudState').textContent = t; },
   async showRanking() {
     const panel = $('rankPanel');
-    if (!panel.hidden) { panel.hidden = true; return; }
-    panel.hidden = false; panel.textContent = 'Cargando...';
+    if (!panel.hidden && panel.dataset.k === 'g') { panel.hidden = true; return; }
+    panel.hidden = false; panel.dataset.k = 'g'; panel.textContent = 'Cargando...';
     try {
       const top = await Account.ranking();
       panel.textContent = '';
@@ -196,6 +215,44 @@ const UI = {
     const C = CLASSES[c]; if (!C) return;
     this.toast(`${C.bfi} ${C.bf} ${CONFIG.BUFF.dur} s` + (from ? ` (de ${from})` : ''), 'buff', C.bfc);
     this.flash(C.bfc);
+  },
+  eventAlert(e) {
+    const Z = WORLD.ZONES[e.z];
+    this.toast(`🚨 ¡EVENTO! Apareció el Coloso Ancestral Nv ${e.lv} en ${Z.e} ${Z.n} · mirá el 🚨 en el minimapa`, 'big');
+    this.flash('#b48cff'); Sfx.play('warn');
+    if (navigator.vibrate) navigator.vibrate([100, 60, 100, 60, 200]);
+  },
+  async showWeekly() {
+    const panel = $('rankPanel');
+    if (!panel.hidden && panel.dataset.k === 'w') { panel.hidden = true; return; }
+    panel.hidden = false; panel.dataset.k = 'w'; panel.textContent = 'Cargando...';
+    try {
+      const d = await Account.weekly();
+      panel.textContent = '';
+      const h = Math.max(0, d.ends), days = Math.floor(h / 86400), hrs = Math.floor(h % 86400 / 3600);
+      panel.append(Object.assign(document.createElement('div'), { className: 'rkh', textContent: `📅 Esta semana · termina en ${days} d ${hrs} h · premio top 3: 👑 cofre dorado, 💎 3 joyas y 🪙 500` }));
+      if (!d.top.length) panel.append('Nadie sumó experiencia esta semana todavía. ¡Arrancá vos!');
+      d.top.forEach((r, i) => {
+        const row = document.createElement('div');
+        row.className = 'rk' + (Profile.account && r.username === Profile.data.name ? ' me' : '');
+        row.textContent = `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${r.username} · +${r.week_xp} XP`;
+        panel.append(row);
+      });
+      if (d.last.length) {
+        panel.append(Object.assign(document.createElement('div'), { className: 'rkh', textContent: '🏆 Campeones de la semana pasada: ' + d.last.map((r, i) => ['🥇', '🥈', '🥉'][i] + ' ' + r.username).join('  ') }));
+        if (Profile.account && d.last.some(r => r.username === Profile.data.name)) {
+          const b = document.createElement('button'); b.textContent = '🎁 Cobrar mi premio semanal';
+          b.onclick = async () => {
+            try {
+              const r = await Account.api('items', { action: 'weeklyprize' }); Inventory.fromServer(r.items, r.gold, r.potions, r.gems);
+              this.toast(`🏆 ¡Premio del puesto ${r.place}! ${ItemsCore.emoji(r.item)} ${ItemsCore.name(r.item)}, 💎 3 y 🪙 500`, 'level'); Sfx.play('win'); b.remove();
+            } catch (e) { b.textContent = '⚠️ ' + e.message; b.disabled = true; }
+          };
+          panel.append(b);
+        }
+      }
+      if (!Profile.account) panel.append(Object.assign(document.createElement('div'), { className: 'rkh', textContent: 'Creá una cuenta para entrar al ranking semanal.' }));
+    } catch (e) { panel.textContent = '⚠️ ' + e.message; }
   },
   buffToast(ty, from) {
     const P = POWERUPS[ty];
@@ -241,6 +298,10 @@ const UI = {
     else { $('hpbar').hidden = true; }
     $('potBtn').hidden = !adv; $('qtrack').hidden = !adv;
     $('pParty').hidden = !adv; $('pTown').hidden = !adv;
+    const showMode = S.isHost && !adv && v.st === 'lobby';
+    if ($('btnMode').hidden === showMode) { $('btnMode').hidden = !showMode; this.layout(); }
+    if (showMode) { const M = ARENA_MODES[v.am || 0], t = `${M.e} ${M.n}`; if ($('btnMode').textContent !== t) $('btnMode').textContent = t; }
+    if (adv && me && me.party && !this.partied) { this.partied = true; Ach.bump('party', 1, true); }
     Town.update(me);
     Music.setMode(adv ? (me && v.mobs.some(m => m[4] > 0 && m[6] !== 3 && Math.hypot(m[2] - me.x, m[3] - me.y) < 500) ? 'battle' : 'menu')
                       : (v.st === 'play' || v.st === 'countdown' ? 'battle' : 'menu'));
@@ -277,7 +338,9 @@ const UI = {
       const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.c;
       const cl = CLASSES[p.cl] ? CLASSES[p.cl].e + ' ' : '';
       const mate = Party.isMate(p) || (p.i === S.myId && p.party);
-      chip.append(dot, document.createTextNode((mate ? '👥 ' : '') + cl + p.n + (S.view.mode === 'adventure' ? ` · Nv${p.lv}` : ' · ' + p.s) + (p.a ? '' : ' 💀')));
+      if (p.team >= 0 && S.view.mode !== 'adventure') dot.style.background = p.team ? '#4dabff' : '#ff4d4d';
+      const king = S.view.mode !== 'adventure' && ARENA_MODES[S.view.am || 0].id === 'king';
+      chip.append(dot, document.createTextNode((mate ? '👥 ' : '') + cl + p.n + (S.view.mode === 'adventure' ? ` · Nv${p.lv}` : ' · ' + p.s) + (king ? ` · 👑${p.hill}s` : '') + (p.a ? '' : ' 💀')));
       if (mate && S.view.mode === 'adventure') {   // vida de tus compañeros de grupo
         chip.classList.add('mate');
         const hb = document.createElement('i'); hb.className = 'mhp'; hb.style.width = Math.max(0, p.hpPct) + '%'; chip.append(hb);
@@ -300,6 +363,7 @@ const UI = {
     const inDg = WORLD.inDungeon(me.x), zi = inDg ? 99 : WORLD.zoneIndex(me.x, me.y);
     if (zi !== this.zoneNow) {
       this.zoneNow = zi;
+      if (WORLD.ZONES[zi] && WORLD.ZONES[zi].id === 'ruins') Ach.bump('ruins', 1, true);
       const D = inDg && S.view.dg ? DUNGEON.LIST[S.view.dg[0]] : null;
       const Z = inDg ? { e: D ? D.e : '🗝️', n: D ? D.n : 'Mazmorra', lv: [D ? D.lv : 1, D ? D.bossLv : 1] } : WORLD.ZONES[zi], b = $('zoneban'), lv = me.lv || 1;
       b.innerHTML = '';
@@ -316,11 +380,12 @@ const UI = {
     const me = S.view.p.find(p => p.i === S.myId);
     if (me && WORLD.inDungeon(me.x)) return this.drawMiniDungeon(g, Sz);
     const c = Sz / 2, k = (Sz / 2 - 4) / WORLD.R;
-    const cols = ['#8f8a94', '#3f8f3a', '#4a5a33', '#d9b46a', '#3a2a2a'];
+    const cols = ['#8f8a94', '#3f8f3a', '#4a5a33', '#d9b46a', '#3a2a2a', '#dbe8f4', '#4a4552'];
     for (let i = WORLD.ZONES.length - 1; i >= 0; i--) { g.beginPath(); g.arc(c, c, WORLD.ZONES[i].r1 * k, 0, 7); g.fillStyle = cols[i]; g.fill(); }
     for (const b of S.view.bosses) { g.font = '18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = b[2] ? 1 : 0.35; g.fillText('💀', c + b[0] * k, c + b[1] * k); g.globalAlpha = 1; }
     g.fillStyle = '#ff3030';
     for (const m of S.view.mobs) if (m[6] !== 3) g.fillRect(c + m[2] * k - 2, c + m[3] * k - 2, 4, 4);
+    if (S.view.ev) { g.font = '22px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 0.6 + 0.4 * Math.sin(performance.now() / 200); g.fillText('🚨', c + S.view.ev[0] * k, c + S.view.ev[1] * k); g.globalAlpha = 1; }
     for (const p of S.view.p) {
       if (!p.a) continue;
       g.beginPath(); g.arc(c + p.x * k, c + p.y * k, p.i === S.myId ? 7 : 5, 0, 7); g.fillStyle = p.c; g.fill();

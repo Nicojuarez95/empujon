@@ -1,13 +1,18 @@
 // POST /api/progress { xp, wins, kos, games, cls, eq } → suma lo ganado y guarda clase/equipo
 // Los valores son lo ganado desde el último guardado; se limitan para evitar trampas groseras.
-import { route, readBody, ensureSchema, sql, userIdFrom, publicProfile, cleanEq, clampInt, HttpError } from './_lib.js';
+import { route, readBody, ensureSchema, sql, userIdFrom, publicProfile, cleanEq, clampInt, weekId, HttpError } from './_lib.js';
 
 export default route(['POST'], async req => {
   const id = await userIdFrom(req);
   const b = readBody(req);
   await ensureSchema();
+  const w = weekId(), x = clampInt(b.xp, 0, 5000);
   const rows = await sql`
     update empujon_players set
+      prev_week_id = case when week_id = ${w} then prev_week_id else week_id end,
+      prev_week_xp = case when week_id = ${w} then prev_week_xp else week_xp end,
+      week_xp = case when week_id = ${w} then week_xp + ${x} else ${x} end,
+      week_id = ${w},
       xp = xp + ${clampInt(b.xp, 0, 5000)},
       gold = gold + ${Math.floor(clampInt(b.xp, 0, 5000) / 2)},
       wins = wins + ${clampInt(b.wins, 0, 5)},

@@ -5,7 +5,7 @@
 // =====================================================================
 
 const WORLD = {
-  R: 6000,                 // radio del mundo (afuera hay lava)
+  R: 8400,                 // radio del mundo (afuera hay lava)
   TOWN_R: 360,             // pueblo: zona segura que cura
   VIEW: 1700,              // distancia a la que te llegan monstruos por la red
   SEED: 20261130,
@@ -16,6 +16,8 @@ const WORLD = {
     { id: 'swamp',   n: 'Pantano',  e: '🍄', r0: 1800, r1: 3200, lv: [6, 10],  tex: 'swamp',    mobs: ['spider', 'skeleton'],     count: 40, boss: 'boneLord' },
     { id: 'desert',  n: 'Desierto', e: '🏜️', r0: 3200, r1: 4600, lv: [11, 15], tex: 'sand',     mobs: ['scorpion', 'sandGolem'],  count: 38, boss: 'bigScorpion' },
     { id: 'volcano', n: 'Volcán',   e: '🌋', r0: 4600, r1: 6000, lv: [16, 20], tex: 'volcanic', mobs: ['demon', 'lavaGolem'],     count: 36, boss: 'lavaDragon' },
+    { id: 'tundra',  n: 'Tundra helada',   e: '❄️', r0: 6000, r1: 7200, lv: [21, 25], tex: 'snow',  mobs: ['iceWolf', 'yeti', 'iceArcher'],   count: 40, boss: 'frostGiant' },
+    { id: 'ruins',   n: 'Ciudad en ruinas', e: '🏚️', r0: 7200, r1: 8400, lv: [26, 30], tex: 'ruins', mobs: ['wraith', 'fallenKnight'],         count: 40, boss: 'fallenKing' },
   ],
 
   // hp/dmg/xp son multiplicadores sobre la fórmula base por nivel
@@ -30,11 +32,25 @@ const WORLD = {
     demon:      { n: 'Demonio',            model: 'demon',    color: '#c0262d', size: 20, hp: 1.1, dmg: 1.3, xp: 1.3, speed: 250, atkCd: 1.6, aggro: 400,
                   ranged: { shot: 4, range: 330, keep: 200 } },
     lavaGolem:  { n: 'Gólem de lava',      model: 'golem',    color: '#3a2a2a', glow: '#ff5a00', size: 28, hp: 2.0, dmg: 1.6, xp: 1.6, speed: 130, atkCd: 1.6, aggro: 280, mass: 3 },
+    iceWolf:    { n: 'Lobo de hielo',      model: 'wolf',     color: '#d8ecff', size: 19, hp: 1.0, dmg: 1.1, xp: 1.1, speed: 285, atkCd: 0.9, aggro: 360 },
+    yeti:       { n: 'Yeti',               model: 'golem',    color: '#eef6ff', glow: '#7ad0ff', size: 28, hp: 2.0, dmg: 1.5, xp: 1.5, speed: 150, atkCd: 1.5, aggro: 300, mass: 3 },
+    iceArcher:  { n: 'Arquero de hielo',   model: 'skeleton', color: '#9fd3ff', size: 17, hp: 0.9, dmg: 1.0, xp: 1.2, speed: 180, atkCd: 1.6, aggro: 440,
+                  ranged: { shot: 5, range: 380, keep: 230 } },
+    wraith:     { n: 'Espectro',           model: 'demon',    color: '#6a4c93', glow: '#b48cff', size: 20, hp: 1.1, dmg: 1.4, xp: 1.4, speed: 260, atkCd: 1.5, aggro: 420,
+                  ranged: { shot: 4, range: 340, keep: 200 } },
+    fallenKnight:{ n: 'Caballero caído',   model: 'golem',    color: '#4a4f5c', glow: '#ffd43b', size: 24, hp: 1.7, dmg: 1.6, xp: 1.6, speed: 200, atkCd: 1.2, aggro: 330, mass: 2.5 },
     // Jefes: uno por zona, nivel fijo, ataques especiales
     slimeKing:  { n: 'Rey Slime',            model: 'slime',    color: '#2fbf6f', size: 50, hp: 0.8, dmg: 0.8, xp: 1, speed: 120, atkCd: 1.4, aggro: 480, boss: true, lv: 6,  mass: 6, slam: true },
     boneLord:   { n: 'Señor de los Huesos',  model: 'skeleton', color: '#f2ecda', size: 42, hp: 0.9, dmg: 0.9, xp: 1, speed: 140, atkCd: 1.2, aggro: 520, boss: true, lv: 11, mass: 6, volley: 3,
                   ranged: { shot: 3, range: 420, keep: 150 } },
     bigScorpion:{ n: 'Escorpión Emperador',  model: 'scorpion', color: '#e0a030', size: 50, hp: 1.0, dmg: 1.0, xp: 1, speed: 170, atkCd: 1.1, aggro: 500, boss: true, lv: 16, mass: 7, slam: true },
+    frostGiant: { n: 'Gigante de Escarcha',  model: 'golem',    color: '#bfe0ff', glow: '#4dc3ff', size: 64, hp: 1.1, dmg: 1.0, xp: 1, speed: 140, atkCd: 1.4, aggro: 560, boss: true, lv: 26, mass: 9, slam: true, volley: 3,
+                  ranged: { shot: 5, range: 420, keep: 150 } },
+    fallenKing: { n: 'Rey Caído',            model: 'skeleton', color: '#2a2a33', glow: '#ffd43b', size: 58, hp: 1.2, dmg: 1.05, xp: 1, speed: 160, atkCd: 1.1, aggro: 580, boss: true, lv: 32, mass: 9, slam: true, volley: 5,
+                  ranged: { shot: 4, range: 430, keep: 150 } },
+    // Jefe de evento: aparece cada tanto en una zona al azar (nivel según los jugadores)
+    colossus:   { n: 'Coloso Ancestral',     model: 'golem',    color: '#7a5cff', glow: '#ff3bff', size: 82, hp: 2.4, dmg: 1.0, xp: 2, speed: 130, atkCd: 1.4, aggro: 650, boss: true, lv: 10, mass: 12, slam: true, volley: 5,
+                  ranged: { shot: 4, range: 440, keep: 160 }, event: true },
     lavaDragon: { n: 'Dragón de Lava',       model: 'dragon',   color: '#b3261e', glow: '#ff7a00', size: 60, hp: 1.1, dmg: 1.0, xp: 1, speed: 150, atkCd: 1.3, aggro: 560, boss: true, lv: 22, mass: 8, slam: true, volley: 4,
                   ranged: { shot: 4, range: 420, keep: 160 } },
   },
@@ -76,7 +92,7 @@ const WORLD = {
   },
   // Decoración: árboles, rocas, cactus, casas...
   decor() {
-    const r = this.rng(this.SEED + 1), D = { tree: [], pine: [], dead: [], mush: [], rock: [], cactus: [], lavapool: [], house: [], bones: [] };
+    const r = this.rng(this.SEED + 1), D = { tree: [], pine: [], dead: [], mush: [], rock: [], cactus: [], lavapool: [], house: [], bones: [], icepine: [], ice: [], pillar: [], rubble: [] };
     const lairs = this.spawns().filter(s => s.boss);   // las guaridas de los jefes quedan despejadas
     const scatter = (list, zi, n, size) => {
       const Z = this.ZONES[zi];
@@ -91,6 +107,8 @@ const WORLD = {
     scatter(D.dead, 2, 240, [0.8, 1.4]); scatter(D.mush, 2, 280, [0.6, 1.8]); scatter(D.rock, 2, 80, [0.6, 1.2]);
     scatter(D.cactus, 3, 280, [0.7, 1.5]); scatter(D.rock, 3, 180, [0.7, 1.8]); scatter(D.bones, 3, 100, [0.8, 1.3]);
     scatter(D.rock, 4, 240, [0.8, 2.2]); scatter(D.lavapool, 4, 100, [0.8, 1.8]); scatter(D.dead, 4, 80, [0.8, 1.2]);
+    scatter(D.icepine, 5, 300, [0.9, 1.7]); scatter(D.ice, 5, 160, [0.6, 1.6]);
+    scatter(D.pillar, 6, 200, [0.7, 1.4]); scatter(D.rubble, 6, 220, [0.6, 1.5]); scatter(D.dead, 6, 120, [0.8, 1.3]); scatter(D.bones, 6, 80, [0.8, 1.3]);
     for (let k = 0; k < 9; k++) {           // casas del pueblo, en círculo alrededor de la plaza
       const a = k / 9 * Math.PI * 2 + 0.3, d = 230;
       D.house.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, s: 0.9 + r() * 0.3, rot: -a + Math.PI / 2 });
@@ -118,6 +136,8 @@ const DUNGEON = {
     { n: 'Cripta Olvidada',        e: '⚰️', lv: 5,  zone: 2, mobs: ['skeleton', 'spider', 'slime'],     boss: 'boneLord',    bossLv: 9,  floor: '#3d3547' },
     { n: 'Fortaleza del Desierto', e: '🏰', lv: 12, zone: 3, mobs: ['scorpion', 'sandGolem', 'skeleton'], boss: 'bigScorpion', bossLv: 16, floor: '#6b5a3a' },
     { n: 'Abismo de Fuego',        e: '🔥', lv: 18, zone: 4, mobs: ['demon', 'lavaGolem'],               boss: 'lavaDragon',  bossLv: 23, floor: '#3a2224' },
+    { n: 'Ciudadela Helada',       e: '🧊', lv: 23, zone: 5, mobs: ['iceWolf', 'yeti', 'iceArcher'],     boss: 'frostGiant',  bossLv: 28, floor: '#5a7590' },
+    { n: 'Trono del Rey Caído',    e: '👑', lv: 28, zone: 6, mobs: ['wraith', 'fallenKnight'],           boss: 'fallenKing',  bossLv: 34, floor: '#2a2533' },
   ],
   room(k) { return { x: this.O.x + k * this.GAP, y: this.O.y }; },
   entry() { return { x: this.O.x - this.ROOM_R + 90, y: this.O.y }; },
@@ -147,6 +167,14 @@ const QUESTS = [
   { id: 'q10', n: 'Cazador de demonios',       lv: 16, kill: 'demon',       count: 10, xp: 1300 },
   { id: 'q11', n: 'Corazón de lava',           lv: 17, kill: 'lavaGolem',   count: 6,  xp: 1400 },
   { id: 'q12', n: '¡Matá al Dragón de Lava!',  lv: 20, kill: 'lavaDragon',  count: 1,  xp: 3500, chest: true },
+  { id: 'q14', n: 'Colmillos de escarcha',     lv: 21, kill: 'iceWolf',     count: 10, xp: 2200 },
+  { id: 'q15', n: 'La leyenda del Yeti',       lv: 22, kill: 'yeti',        count: 6,  xp: 2500 },
+  { id: 'q16', n: 'Flechas congeladas',        lv: 23, kill: 'iceArcher',   count: 8,  xp: 2600 },
+  { id: 'q17', n: 'El Gigante de Escarcha',    lv: 25, kill: 'frostGiant',  count: 1,  xp: 6000, chest: true },
+  { id: 'q18', n: 'Almas en pena',             lv: 26, kill: 'wraith',      count: 10, xp: 3400 },
+  { id: 'q19', n: 'Honor perdido',             lv: 27, kill: 'fallenKnight',count: 8,  xp: 3800 },
+  { id: 'q20', n: '¡Abajo el Rey Caído!',      lv: 30, kill: 'fallenKing',  count: 1,  xp: 9000, chest: true },
+  { id: 'q21', n: 'Cazador de colosos',        lv: 8,  kill: 'colossus',    count: 1,  xp: 2500, chest: true },
 ];
 
 // Tienda del Mercader
@@ -154,4 +182,5 @@ const SHOP = [
   { id: 'potion',    e: '🧪', n: 'Poción de vida',   d: 'Cura 40% de tu vida. Usala con el botón 🧪 (o la tecla H).', price: 30 },
   { id: 'chest',     e: '🎁', n: 'Cofre misterioso', d: 'Un objeto al azar, con buena suerte.',                     price: 250 },
   { id: 'goldchest', e: '👑', n: 'Cofre dorado',     d: 'Un objeto Raro o mejor, garantizado.',                     price: 900 },
+  { id: 'gem',       e: '💎', n: 'Joya del Alma',    d: 'Hace falta una para cada mejora desde +7. También salen de jefes y mazmorras.', price: 1500 },
 ];

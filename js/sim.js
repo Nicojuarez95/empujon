@@ -6,7 +6,7 @@
 const Sim = {
   players: {}, conns: {}, shots: [], pickups: [], pendingFx: [], tickCount: 0, lastMetaStr: '',
   game: { state: 'lobby', r: CONFIG.MAXR, timer: 0, t: 0, msg: 'Practicá: el anfitrión empieza', feed: [] },
-  spawnIn: 1, mode: 'arena', ults: [],
+  spawnIn: 1, mode: 'arena', ults: [], arenaMode: 0, HILL_R: 170, HILL_WIN: 30,
 
   count() { return Object.keys(this.players).length; },
 
@@ -25,7 +25,7 @@ const Sim = {
       gear, gs: ItemsCore.gearStats(gear),
       x: 0, y: 0, vx: 0, vy: 0, fx: 0, fy: 1, alive: this.game.state === 'lobby', fall: 0, score: 0,
       cd: 0, kcd: 0, qcd: 0, fcd: 0, ucd: 0, bcd: 0, fly: 0, buff: [0, 0, 0, 0], cb: [0, 0, 0, 0], party: null, input: {}, last: {},
-      emo: -1, emoT: 0, voice: 0, hitBy: null, hitT: -99, aliveT: 0,
+      emo: -1, emoT: 0, voice: 0, hitBy: null, hitT: -99, aliveT: 0, team: -1, hill: 0, reviveT: 0,
     };
   },
   cleanGear(g) {
@@ -38,6 +38,13 @@ const Sim = {
   handleCtl(id, d) {
     const p = this.players[id]; if (!p) return;
     if (d.t === 'e') { p.emo = (d.e >>> 0) % EMOTES.length; p.emoT = 2.5; }
+    else if (d.t === 'qc' && QUICK[d.i | 0] && (p.qcT || 0) < performance.now()) {   // frase rápida (máx. una por segundo)
+      p.qcT = performance.now() + 1000; p.emo = EMOTES.length + (d.i | 0); p.emoT = 3.5; this.feed(`💬 ${p.name}: ${QUICK[d.i | 0]}`);
+    }
+    else if (d.t === 'amode' && id === S.myId && this.mode === 'arena' && this.game.state === 'lobby') {
+      this.arenaMode = (d.m | 0) % ARENA_MODES.length; this.game.msg = ARENA_MODES[this.arenaMode].e + ' ' + ARENA_MODES[this.arenaMode].n;
+      for (const q of Object.values(this.players)) q.team = -1;
+    }
     else if (d.t === 'v') p.voice = d.v ? 1 : 0;
     else if (d.t === 'lv') p.lv = Math.max(p.lv, Math.min(MAX_LEVEL, d.lv | 0));
     else if (d.t === 'gear') { p.gear = this.cleanGear(d.gear); p.gs = ItemsCore.gearStats(p.gear); }
@@ -88,6 +95,9 @@ const Sim = {
     return ids.indexOf(p.party) + 1;
   },
 
+  // Arena por equipos: los compañeros no se empujan entre sí
+  ally(p, q) { return this.mode === 'arena' && ARENA_MODES[this.arenaMode].id === 'teams' && p.team >= 0 && p.team === q.team; },
+
   // Estadísticas finales = clase × objetos equipados × potenciadores × mejoras de clase (cb)
   mass(p)  { const ar = this.mode !== 'adventure';
              return CLASSES[p.cls].mass * p.gs.mass * (p.buff[3] > 0 ? 3 : 1) * (ar && p.cb[0] > 0 ? 1.4 : 1) * (ar && p.cb[1] > 0 ? 1.25 : 1); },
@@ -110,6 +120,9 @@ const Sim = {
     const g = this.game;
     if (g.state === 'countdown' || g.state === 'play') return;
     g.r = CONFIG.MAXR; this.placePlayers(); this.pickups = []; this.spawnIn = 1.5; this.ults = [];
+    const ps = Object.values(this.players), am = ARENA_MODES[this.arenaMode].id;
+    // Equipos al azar y parejos
+    ps.sort(() => Math.random() - 0.5).forEach((p, i) => { p.team = am === 'teams' && ps.length > 1 ? i % 2 : -1; p.hill = 0; });
     g.state = 'countdown'; g.timer = 3; g.feed = [];
   },
   // El juego avanza según el tiempo real, aunque el celu vaya lento
@@ -139,7 +152,7 @@ const Sim = {
     const Q = CONFIG.QUAKE; p.qcd = Q.cd * this.cdr(p);
     if (this.mode === 'adventure') return PvE.quake(p);
     let any = false;
-    for (const q of ps) if (q !== p && q.alive && q.fly <= 0) {
+    for (const q of ps) if (q !== p && q.alive && q.fly <= 0 && !this.ally(p, q)) {
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
       if (d < Q.radius) {
         const f = (Q.power * (1 - d / Q.radius) + Q.min) * this.knock(p) / this.mass(q);
@@ -209,7 +222,7 @@ const Sim = {
   ultHit(p, x, y, r, mult, push) {
     if (this.mode === 'adventure') { if (mult) PvE.aoe(p, x, y, r, mult, push); return; }
     for (const q of Object.values(this.players)) {
-      if (q === p || !q.alive || q.fly > 0) continue;
+      if (q === p || !q.alive || q.fly > 0 || this.ally(p, q)) continue;
       const dx = q.x - x, dy = q.y - y, d = Math.hypot(dx, dy) || 1;
       if (d < r + CONFIG.PR) { const f = push * this.knock(p) / this.mass(q); q.vx += dx / d * f; q.vy += dy / d * f; this.hit(q, p.id); }
     }
@@ -263,7 +276,7 @@ const Sim = {
     for (const s of this.shots) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       for (const q of ps) {
-        if (q.id === s.o || !q.alive || q.fly > 0 || s.hits.includes(q.id)) continue;
+        if (q.id === s.o || !q.alive || q.fly > 0 || s.hits.includes(q.id) || (this.players[s.o] && this.ally(this.players[s.o], q))) continue;
         if (Math.hypot(q.x - s.x, q.y - s.y) < CONFIG.PR + SHOTS[s.ty].rad * (s.pierce ? 1.3 : 1)) {
           const sp = Math.hypot(s.vx, s.vy) || 1, k = SHOTS[s.ty].knock * s.k / this.mass(q);
           q.vx += s.vx / sp * k; q.vy += s.vy / sp * k; s.hits.push(q.id);
@@ -289,7 +302,7 @@ const Sim = {
         p.x -= nx * ov * mq / (mp + mq); p.y -= ny * ov * mq / (mp + mq);
         q.x += nx * ov * mp / (mp + mq); q.y += ny * ov * mp / (mp + mq);
         const rv = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
-        if (rv < 0) {
+        if (rv < 0 && !this.ally(p, q)) {
           const j = -(1 + 1.3) * rv / (1 / mp + 1 / mq);
           const kp = this.knock(p), kq = this.knock(q);
           p.vx -= j / mp * nx * kq; p.vy -= j / mp * ny * kq; q.vx += j / mq * nx * kp; q.vy += j / mq * ny * kp;
@@ -310,8 +323,19 @@ const Sim = {
       if (g.timer <= 0) { g.state = 'play'; g.t = 0; g.msg = '¡YA! Buscá a los demás'; }
     } else if (g.state === 'play') {
       g.t += dt;
-      g.r = Math.max(CONFIG.MINR, CONFIG.MAXR - Math.max(0, g.t - CONFIG.SHRINK_DELAY) * CONFIG.SHRINK_SPEED);
-      g.msg = g.t < 2 ? g.msg : (g.t > CONFIG.SHRINK_DELAY - 0.5 && g.t < CONFIG.SHRINK_DELAY + 2) ? '¡La lava avanza!' : '';
+      const king = ARENA_MODES[this.arenaMode].id === 'king';
+      // En Rey de la colina la lava se achica solo hasta la mitad (y no hay eliminación)
+      g.r = Math.max(king ? CONFIG.MAXR * 0.55 : CONFIG.MINR, CONFIG.MAXR - Math.max(0, g.t - CONFIG.SHRINK_DELAY) * CONFIG.SHRINK_SPEED);
+      g.msg = g.t < 2 ? g.msg : (!king && g.t > CONFIG.SHRINK_DELAY - 0.5 && g.t < CONFIG.SHRINK_DELAY + 2) ? '¡La lava avanza!' : '';
+      if (king) {
+        const inHill = ps.filter(p => p.alive && p.fly <= 0 && Math.hypot(p.x, p.y) < this.HILL_R);
+        if (inHill.length === 1) { inHill[0].hill += dt; if (g.t > 2) g.msg = `👑 ${inHill[0].name} ${Math.floor(inHill[0].hill)}/${this.HILL_WIN}`; }
+        else if (inHill.length > 1 && g.t > 2) g.msg = '⚔️ ¡Colina en disputa!';
+        // Los que se cayeron vuelven a los 3 s
+        for (const p of ps) if (!p.alive && (p.reviveT -= dt) <= 0) {
+          const a = Math.random() * Math.PI * 2; p.x = Math.cos(a) * g.r * 0.7; p.y = Math.sin(a) * g.r * 0.7; p.vx = p.vy = 0; p.alive = true; p.fall = 0; p.hitBy = null;
+        }
+      }
     } else if (g.state === 'end') {
       g.timer -= dt;
       if (g.timer <= 0) { g.state = 'lobby'; g.r = CONFIG.MAXR; g.msg = '¿Otra ronda?'; this.placePlayers(); }
@@ -353,12 +377,22 @@ const Sim = {
     for (const p of ps) {
       if (!p.alive || p.fly > 0 || Math.hypot(p.x, p.y) <= g.r) continue;
       if (g.state !== 'play') { p.x = 0; p.y = 0; p.vx = p.vy = 0; continue; } // en la sala de espera reaparecés
-      p.alive = false; p.fall = 1; this.addFx(8, p.x, p.y);
+      p.alive = false; p.fall = 1; p.reviveT = 3; this.addFx(8, p.x, p.y);
       const killer = p.hitBy && p.hitBy !== p.id && g.t - p.hitT < CONFIG.KO_WINDOW ? this.players[p.hitBy] : null;
       if (killer) { this.award(killer.id, XP.ko, 'ko'); this.feed(`💥 ${killer.name} tiró a ${p.name}`); }
       else this.feed(`🤡 ${p.name} se cayó solo`);
     }
-    if (g.state === 'play') {
+    const am = ARENA_MODES[this.arenaMode].id;
+    if (g.state === 'play' && am === 'king') {
+      const champ = ps.find(p => p.hill >= this.HILL_WIN);
+      if (champ) this.endRound(ps, [champ], '👑 ¡' + champ.name + ' es el Rey de la colina!');
+    } else if (g.state === 'play' && am === 'teams' && ps.some(p => p.team >= 0)) {
+      const teamsAlive = new Set(ps.filter(p => p.alive).map(p => p.team));
+      if (teamsAlive.size <= 1) {
+        const t = [...teamsAlive][0];
+        this.endRound(ps, t === undefined ? [] : ps.filter(p => p.team === t), t === undefined ? '¡Empate!' : t ? '🔵 ¡Ganó el equipo azul!' : '🔴 ¡Ganó el equipo rojo!');
+      }
+    } else if (g.state === 'play') {
       const alive = ps.filter(p => p.alive);
       if (ps.length > 1 && alive.length <= 1) {
         g.state = 'end'; g.timer = 4;
@@ -373,15 +407,22 @@ const Sim = {
     this.broadcast(ps);
   },
 
+  endRound(ps, winners, msg) {
+    const g = this.game; g.state = 'end'; g.timer = 4; g.msg = msg;
+    for (const p of ps) this.award(p.id, XP.round, 'round');
+    for (const w of winners) { w.score++; this.award(w.id, XP.win, 'win'); }
+  },
   // Red liviana: datos fijos solo cuando cambian; posiciones 20 veces por segundo
   broadcast(ps) {
     const g = this.game, pct = (v, max) => max > 0 ? Math.round(v / max * 100) : 0;
     const adv = this.mode === 'adventure';
     const dg = adv && PvE.dg ? [PvE.dg.i, PvE.dg.cleared, PvE.dg.done ? 1 : 0, Math.ceil(Math.max(0, PvE.dg.wake - PvE.time))] : null;
-    const meta = { mode: this.mode, dg, st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
+    const ev = adv && PvE.event && !PvE.event.dead ? [Math.round(PvE.event.x), Math.round(PvE.event.y)] : null;
+    const meta = { mode: this.mode, dg, ev, am: this.arenaMode, st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
                    p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, this.partyNo(p), p.eq.hat.id,
                                    // equipo visible para todos: [modelo, tier, +nivel] de cada ranura (tier -1 = nada)
-                                   ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].b, p.gear[s].t, p.gear[s].p] : [0, -1, 0])]) };
+                                   ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].b, p.gear[s].t, p.gear[s].p] : [0, -1, 0]),
+                                   p.eq.pet ? p.eq.pet.id : 'none', p.team]) };
     const metaStr = JSON.stringify(meta);
     const q = {
       r: Math.round(g.r),
@@ -393,7 +434,7 @@ const Sim = {
                 Math.round(Math.atan2(p.fx, p.fy) * 100), p.fly > 0 ? 1 : 0, bm, pct(p.fcd, CONFIG.FLY_CD * cdr),
                 Math.ceil(p.buff[0]), Math.ceil(p.buff[1]), Math.ceil(p.buff[3]),
                 p.maxHp ? Math.max(0, Math.round(p.hp / p.maxHp * 100)) : 100, Math.ceil(p.respawn || 0), Math.round(p.hp || 0), p.maxHp || 0,
-                pct(p.ucd, this.ultCd(p)), cbm, pct(p.bcd, CONFIG.BUFF.cd * cdr), ...p.cb.map(v => Math.ceil(Math.max(0, v)))];
+                pct(p.ucd, this.ultCd(p)), cbm, pct(p.bcd, CONFIG.BUFF.cd * cdr), ...p.cb.map(v => Math.ceil(Math.max(0, v))), Math.floor(p.hill)];
       }),
       s: this.shots.map(s => [Math.round(s.x), Math.round(s.y), s.ty, Math.round(s.vx), Math.round(s.vy)]),
       u: this.pickups.map(u => [Math.round(u.x), Math.round(u.y), u.ty]),

@@ -3,12 +3,13 @@
 Juego multijugador en 3D para el navegador (celular o compu), hasta 8 jugadores. Dos modos:
 
 - **⚔️ Arena (PvP):** tirá a tus amigos a la lava, el último en pie gana.
-- **🌍 Aventura (PvE):** mundo abierto con 5 zonas por nivel (pueblo, bosque, pantano, desierto, volcán),
+- **🌍 Aventura (PvE):** mundo abierto con 7 zonas por nivel (pueblo, bosque, pantano, desierto, volcán, tundra, ruinas; niveles 1 a 30),
   monstruos, un jefe por zona, vida y daño, botín y experiencia. En el pueblo: 🛒 Mercader (pociones y cofres),
   📜 Capitán (misiones) y 🌀 Portal a 3 mazmorras de 3 salas con jefe final.
 
 Además: mejora de clase o buff (nivel 3, se comparte con el grupo), habilidad definitiva por clase (nivel 5, mejora en el 15), habilidad propia mejorada en el nivel 10, 👥 grupos en la Aventura,
-y 🤝 comercio entre jugadores (con cuenta, el intercambio lo hace el servidor).
+🤝 comercio entre jugadores, 🚨 eventos de mundo (Coloso Ancestral), sets de equipo, 💎 Joyas del Alma para mejorar desde +7, mascotas,
+Arena por equipos y Rey de la colina, frases rápidas, 🏅 logros, 📅 ranking semanal con premio y código de recuperación de cuenta.
 
 **Jugar:** https://empujon-juego.vercel.app
 
@@ -64,6 +65,8 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
 | `js/inventory.js` | Inventario, monedas, botín de cada ronda y pantalla para equipar/mejorar/vender |
 | `js/town.js` | Pueblo: panel genérico, misiones, tienda, portal de mazmorras y hablar con los personajes |
 | `js/party.js` | Grupo (party): invitar, aceptar y salir. En grupo se comparte XP, misiones, potenciadores y mejoras de clase |
+| `js/achievements.js` | Logros: metas con recompensa de XP (se guardan en el celular, por cuenta) |
+| `api/account.js` | Cambiar contraseña, código de recuperación y recuperar la cuenta |
 | `js/trade.js` | Comercio entre jugadores (mensajes por el anfitrión; con cuenta lo confirma el servidor) |
 | `js/account.js` | Cuentas: crear, entrar, guardar progreso en la nube, ranking |
 | `js/main.js` | Arranque |
@@ -98,7 +101,5 @@ versiones viejas y nuevas en la misma sala.
 
 ## Ideas para seguir
 
-- Tienda con monedas ganadas en partida.
-- Más mapas (hielo, plataformas que se rompen, obstáculos).
-- Modos de juego (equipos, rey de la colina).
+- Más mapas de Arena (hielo, plataformas que se rompen, obstáculos).
 - Servidor dedicado si algún día juegan muchas salas a la vez o se quiere evitar trampas.

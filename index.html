@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Empujón">
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
 <div id="menu">
@@ -29,14 +29,16 @@
       </div>
       <div class="row"><button id="btnLogin" class="sec">Entrar</button><button id="btnRegister" class="sec">Crear cuenta</button></div>
       <small id="acctMsg"></small>
+      <button id="btnForgot" class="link">¿Te olvidaste la contraseña?</button>
     </div>
     <div id="acctIn" hidden>
       <span>👤 <b id="acctName"></b> · <span id="cloudState">☁️ En la nube</span></span>
-      <button id="btnLogout" class="link">Salir</button>
+      <span><button id="btnAcct" class="link">🔑 Cuenta</button> · <button id="btnLogout" class="link">Salir</button></span>
     </div>
   </div>
   <div id="lvbox"><b id="lvText">⭐ Nivel 1</b><div class="bar"><i id="lvBar"></i></div><small id="lvNext"></small>
-    <button id="btnRank" class="link">🏆 Ver ranking</button><div id="rankPanel" hidden></div></div>
+    <button id="btnRank" class="link">🏆 Ranking</button> · <button id="btnWeek" class="link">📅 Ranking semanal</button> · <button id="btnAch" class="link">🏅 Logros</button>
+    <div id="rankPanel" hidden></div></div>
   <button id="btnInv" class="sec invbtn">🎒 Inventario</button>
   <input id="name" maxlength="12" placeholder="Tu nombre">
   <div class="label">Elegí tu clase (todas tienen 💨 Embestir + 💥 Sísmico + una habilidad propia)</div>
@@ -64,7 +66,8 @@
     <span><span id="roomInfo"></span><span id="lvChip"></span></span>
     <span class="btns">
       <button id="btnCopy">Invitar</button>
-      <button id="btnEmo" class="off">😀</button>
+      <button id="btnEmo" class="off">😀💬</button>
+      <button id="btnMode" class="off" hidden></button>
       <button id="btnVoice" class="off">🎤 Voz</button>
       <button id="btnPause" class="off">☰</button>
       <button id="btnStart" hidden>Empezar</button>
@@ -94,12 +97,13 @@
   <div class="inv-card">
     <div class="inv-head"><h2>🎒 Inventario</h2><b id="invGold">🪙 0</b><button id="invClose" class="link">Cerrar</button></div>
     <div class="inv-eq" id="invEq"></div>
+    <p id="invSet"></p>
     <div id="invDetail" hidden></div>
     <p id="invMsg"></p>
     <div class="inv-grid" id="invGrid"></div>
     <p class="inote">🎁 Ganás objetos al terminar cada ronda (seguro si ganás, y más chances con cada KO).
       🪙 Las monedas salen de la experiencia. ⬆️ Mejoralos hasta +15: hasta +6 siempre sale bien; desde +7 brillan
-      más pero si la mejora falla bajan un nivel.</p>
+      más, cada mejora pide una 💎 Joya del Alma y si falla baja un nivel.</p>
   </div>
 </div>
 <div id="panel" hidden>
@@ -116,6 +120,7 @@
     <button id="pParty" class="sec">👥 Grupo</button>
     <button id="pTown" class="sec">🏠 Volver al pueblo</button>
     <button id="pTrade" class="sec">🤝 Comerciar</button>
+    <button id="pAch" class="sec">🏅 Logros</button>
     <button id="pMusic" class="sec">🎵 Música: sí</button>
     <button id="pSfx" class="sec">🔊 Sonidos: sí</button>
     <button id="pExit" class="sec">🏠 Salir al menú principal</button>
@@ -135,26 +140,27 @@
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/config.js?v=14"></script>
-<script src="js/items.js?v=14"></script>
-<script src="js/state.js?v=14"></script>
-<script src="js/profile.js?v=14"></script>
-<script src="js/net.js?v=14"></script>
-<script src="js/world.js?v=14"></script>
-<script src="js/sim.js?v=14"></script>
-<script src="js/pve.js?v=14"></script>
-<script src="js/voice.js?v=14"></script>
-<script src="js/render3d.js?v=14"></script>
-<script src="js/render-world.js?v=14"></script>
-<script src="js/music.js?v=14"></script>
-<script src="js/sfx.js?v=14"></script>
-<script src="js/inventory.js?v=14"></script>
-<script src="js/town.js?v=14"></script>
-<script src="js/trade.js?v=14"></script>
-<script src="js/party.js?v=14"></script>
-<script src="js/account.js?v=14"></script>
-<script src="js/ui.js?v=14"></script>
-<script src="js/install.js?v=14"></script>
-<script src="js/main.js?v=14"></script>
+<script src="js/config.js?v=15"></script>
+<script src="js/items.js?v=15"></script>
+<script src="js/state.js?v=15"></script>
+<script src="js/profile.js?v=15"></script>
+<script src="js/net.js?v=15"></script>
+<script src="js/world.js?v=15"></script>
+<script src="js/sim.js?v=15"></script>
+<script src="js/pve.js?v=15"></script>
+<script src="js/voice.js?v=15"></script>
+<script src="js/render3d.js?v=15"></script>
+<script src="js/render-world.js?v=15"></script>
+<script src="js/music.js?v=15"></script>
+<script src="js/sfx.js?v=15"></script>
+<script src="js/inventory.js?v=15"></script>
+<script src="js/town.js?v=15"></script>
+<script src="js/trade.js?v=15"></script>
+<script src="js/party.js?v=15"></script>
+<script src="js/achievements.js?v=15"></script>
+<script src="js/account.js?v=15"></script>
+<script src="js/ui.js?v=15"></script>
+<script src="js/install.js?v=15"></script>
+<script src="js/main.js?v=15"></script>
 </body>
 </html>

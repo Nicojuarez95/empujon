@@ -5,7 +5,7 @@
 // =====================================================================
 
 const Inventory = {
-  items: [], gold: 0, potions: 0, nextId: 1, potT: 0, sel: null, roundKos: 0, roundWon: false, roundTimer: null,
+  items: [], gold: 0, potions: 0, gems: 0, dgemT: 0, nextId: 1, potT: 0, sel: null, roundKos: 0, roundWon: false, roundTimer: null,
 
   get remote() { return !!Account.user; },
 
@@ -15,6 +15,7 @@ const Inventory = {
     this.items = (d && d.items || []).map(x => ({ ...ItemsCore.clean(x), id: x.id, e: !!x.e })).filter(x => x.s);
     this.gold = d && d.gold || 0;
     this.potions = d && d.potions || 0;
+    this.gems = d && d.gems || 0;
     this.nextId = Math.max(1, ...this.items.map(x => x.id + 1));
     // Regalo único para quien ya tenía nivel 3+ cuando las alas eran por nivel
     if (!(d && d.starter) && Profile.level >= 3 && !this.items.some(x => x.s === 'wings')) {
@@ -27,19 +28,20 @@ const Inventory = {
   starterToast() { setTimeout(() => UI.toast('🪽 ¡Regalo! Alas de ángel Comunes (ahora las alas son objetos con tier y mejora)', 'level'), 800); },
   async checkStarter() {
     if (!this.remote || Profile.level < 3 || this.items.some(x => x.s === 'wings')) return;
-    try { const d = await Account.api('items', { action: 'starter' }); if (d.item) this.starterToast(); this.fromServer(d.items, d.gold, d.potions); } catch (_) {}
+    try { const d = await Account.api('items', { action: 'starter' }); if (d.item) this.starterToast(); this.fromServer(d.items, d.gold, d.potions, d.gems); } catch (_) {}
   },
   saveLocal() {
     if (this.remote) return;
-    try { localStorage.setItem('emp-inv', JSON.stringify({ items: this.items, gold: this.gold, potions: this.potions, starter: this.starter })); } catch (_) {}
+    try { localStorage.setItem('emp-inv', JSON.stringify({ items: this.items, gold: this.gold, potions: this.potions, gems: this.gems, starter: this.starter })); } catch (_) {}
   },
-  fromServer(items, gold, potions) {
+  fromServer(items, gold, potions, gems) {
     if (items) this.items = items;
+    if (typeof gems === 'number') this.gems = gems;
     if (typeof gold === 'number') this.gold = gold;
     if (typeof potions === 'number') this.potions = potions;
     this.refresh(); this.sendGear();
   },
-  guestData() { this.loadLocal(); return { items: this.items, gold: this.gold }; },
+  guestData() { this.loadLocal(); return { items: this.items, gold: this.gold, gems: this.gems }; },
   // Objetos equipados, para mandarle al anfitrión
   gear() {
     const g = {};
@@ -70,10 +72,11 @@ const Inventory = {
     let item = null;
     if (this.remote) {
       const d = await Account.api('items', { action: 'buy', what: id });
-      item = d.item; this.fromServer(d.items, d.gold, d.potions);
+      item = d.item; this.fromServer(d.items, d.gold, d.potions, d.gems);
     } else {
       if (this.gold < P.price) throw new Error('No te alcanzan las monedas');
       if (id === 'potion') { if (this.potions >= 20) throw new Error('Ya tenés 20 pociones'); this.potions++; }
+      else if (id === 'gem') this.gems++;
       else {
         if (this.items.length >= ItemsCore.MAX_ITEMS) throw new Error('Tenés el inventario lleno');
         item = ItemsCore.roll(id === 'goldchest' ? 2 : 0.6); if (id === 'goldchest') item.t = Math.max(1, item.t);
@@ -81,6 +84,7 @@ const Inventory = {
       }
       this.gold -= P.price; this.saveLocal(); this.refresh();
     }
+    if (id === 'gem') { UI.toast('💎 ¡Compraste una Joya del Alma!', 'buff', '#7ad0ff'); Sfx.play('pickup3'); return; }
     if (item) { UI.toast(`${P.e} ¡Salió ${ItemsCore.emoji(item)} ${ItemsCore.name(item)}!`, 'buff', ItemsCore.TIERS[item.t].color); Sfx.play(item.t >= 2 ? 'win' : 'pickup3'); }
     else Sfx.play('pickup2');
   },
@@ -93,7 +97,7 @@ const Inventory = {
   },
   async questChest() {
     let item = null;
-    if (this.remote) { try { const d = await Account.api('items', { action: 'questchest' }); item = d.item; this.fromServer(d.items, d.gold, d.potions); } catch (_) { return; } }
+    if (this.remote) { try { const d = await Account.api('items', { action: 'questchest' }); item = d.item; this.fromServer(d.items, d.gold, d.potions, d.gems); } catch (_) { return; } }
     else {
       item = ItemsCore.roll(1.2);
       if (this.items.length < ItemsCore.MAX_ITEMS) this.items.push({ ...item, id: this.nextId++, e: false }); else this.gold += ItemsCore.sellValue(item);
@@ -101,21 +105,32 @@ const Inventory = {
     }
     if (item) UI.toast(`🎁 Cofre de misión: ${ItemsCore.emoji(item)} ${ItemsCore.name(item)}`, 'buff', ItemsCore.TIERS[item.t].color);
   },
-  async reload() { if (this.remote) { const d = await Account.api('items', { action: 'list' }); this.fromServer(d.items, d.gold, d.potions); } },
+  // Joyas por completar una mazmorra
+  async dungeonGems(d) {
+    let n = 0;
+    if (this.remote) { try { const r = await Account.api('items', { action: 'dungeongem', d }); n = r.gemDrop || 0; this.gems = r.gems ?? this.gems; } catch (_) { return; } }
+    else if (performance.now() > this.dgemT) { n = d >= 2 ? 3 : 2; this.gems += n; this.dgemT = performance.now() + 120000; this.saveLocal(); }
+    this.refresh();
+    if (n) setTimeout(() => UI.toast(`💎 +${n} Joyas del Alma por la mazmorra`, 'buff', '#7ad0ff'), 1500);
+  },
+  async reload() { if (this.remote) { const d = await Account.api('items', { action: 'list' }); this.fromServer(d.items, d.gold, d.potions, d.gems); } },
 
   // Botín de monstruos: 10% (+2% por zona); los jefes siempre sueltan algo bueno
   async pveLoot(zone, boss) {
     if (!boss && Math.random() > 0.1 + 0.02 * zone) return;
     let item = null, soldFull = 0;
+    let gem = 0;
     if (this.remote) {
-      try { const d = await Account.api('items', { action: 'pveloot', zone, boss }); item = d.item; soldFull = d.soldFull || 0; this.fromServer(d.items, d.gold, d.potions); }
+      try { const d = await Account.api('items', { action: 'pveloot', zone, boss }); item = d.item; soldFull = d.soldFull || 0; gem = d.gemDrop ? 1 : 0; this.fromServer(d.items, d.gold, d.potions, d.gems); }
       catch (_) { return; }
     } else {
+      if (boss && Math.random() < 0.4) { gem = 1; this.gems++; }
       item = ItemsCore.roll(0.15 * zone + (boss ? 1.5 : 0));
       if (this.items.length >= ItemsCore.MAX_ITEMS) { soldFull = ItemsCore.sellValue(item); this.gold += soldFull; }
       else this.items.push({ ...item, id: this.nextId++, e: false });
       this.saveLocal(); this.refresh();
     }
+    if (gem) setTimeout(() => UI.toast('💎 ¡El jefe soltó una Joya del Alma!', 'buff', '#7ad0ff'), 700);
     if (!item) return;
     UI.toast(`🎁 ${boss ? '¡Botín de jefe!' : '¡Botín!'} ${ItemsCore.emoji(item)} ${ItemsCore.name(item)}` + (soldFull ? ` (inventario lleno: +${soldFull} 🪙)` : ''), 'buff', ItemsCore.TIERS[item.t].color);
     Sfx.play(item.t >= 2 ? 'win' : 'pickup3');
@@ -125,7 +140,7 @@ const Inventory = {
     this.roundWon = false; this.roundKos = 0;
     let item = null, soldFull = 0;
     if (this.remote) {
-      try { const d = await Account.api('items', { action: 'loot', won, kos }); item = d.item; soldFull = d.soldFull || 0; this.fromServer(d.items, d.gold, d.potions); }
+      try { const d = await Account.api('items', { action: 'loot', won, kos }); item = d.item; soldFull = d.soldFull || 0; this.fromServer(d.items, d.gold, d.potions, d.gems); }
       catch (_) { return; }
     } else if (Math.random() < (won ? 1 : Math.min(0.9, 0.45 + 0.15 * kos))) {
       item = ItemsCore.roll((won ? 0.6 : 0) + 0.2 * kos);
@@ -146,7 +161,7 @@ const Inventory = {
     if (this.remote) {
       try {
         const d = await Account.api('items', { action, id });
-        success = d.success ?? null; this.fromServer(d.items, d.gold, d.potions);
+        success = d.success ?? null; this.fromServer(d.items, d.gold, d.potions, d.gems);
       } catch (e) { this.msg('⚠️ ' + e.message); return; }
     } else {
       if (action === 'equip') { for (const x of this.items) if (x.s === it.s) x.e = false; it.e = true; }
@@ -156,15 +171,16 @@ const Inventory = {
         this.gold += ItemsCore.sellValue(it); this.items = this.items.filter(x => x !== it); this.sel = null;
       } else if (action === 'upgrade') {
         if (it.p >= ItemsCore.MAX_PLUS) return this.msg('Ya está al máximo (+15)');
-        const cost = ItemsCore.upgradeCost(it);
+        const cost = ItemsCore.upgradeCost(it), gem = ItemsCore.needsGem(it) ? 1 : 0;
         if (this.gold < cost) return this.msg('⚠️ No te alcanzan las monedas');
-        this.gold -= cost; success = ItemsCore.upgrade(it);
+        if (this.gems < gem) return this.msg('⚠️ Necesitás una 💎 Joya del Alma (salen de jefes y mazmorras, o comprala al Mercader)');
+        this.gold -= cost; this.gems -= gem; success = ItemsCore.upgrade(it);
       }
       this.saveLocal(); this.refresh(); this.sendGear();
     }
     if (action === 'sell') { this.sel = null; Sfx.play('pickup2'); }
     if (action === 'equip' || action === 'unequip') Sfx.play('hit', 0.6);
-    if (success === true) { Sfx.play('levelup'); this.msg('✨ ¡Mejora exitosa!', true); }
+    if (success === true) { Sfx.play('levelup'); this.msg('✨ ¡Mejora exitosa!', true); Ach.bump('maxPlus', it.p, true); }
     if (success === false) { Sfx.play('fall'); this.msg(it.p >= 6 ? '💔 Falló la mejora y bajó un nivel' : '💔 Falló la mejora'); }
     this.render();
   },
@@ -173,7 +189,7 @@ const Inventory = {
   open() { $('inv').hidden = false; this.sel = null; this.render(); },
   close() { $('inv').hidden = true; },
   refresh() {
-    $('btnInv').textContent = `🎒 Inventario (${this.items.length}) · 🪙 ${this.gold}`;
+    $('btnInv').textContent = `🎒 Inventario (${this.items.length}) · 🪙 ${this.gold} · 💎 ${this.gems}`;
     $('flyBtn').style.display = this.gear().wings ? '' : 'none';
     $('potBtn').querySelector('.nm').textContent = `x${this.potions}`;
     if (!$('inv').hidden) this.render();
@@ -189,7 +205,7 @@ const Inventory = {
     return b;
   },
   render() {
-    $('invGold').textContent = `🪙 ${this.gold}`;
+    $('invGold').textContent = `🪙 ${this.gold} · 💎 ${this.gems}`;
     // Equipado
     const eq = $('invEq'); eq.textContent = '';
     for (const s of ItemsCore.SLOT_IDS) {
@@ -199,6 +215,12 @@ const Inventory = {
       box.append(it ? this.card(it, () => { this.sel = it.id; this.render(); }) : Object.assign(document.createElement('div'), { className: 'it empty', textContent: '—' }), lab);
       eq.append(box);
     }
+    // Bonus de set
+    const sb = ItemsCore.setBonus(this.gear()), sl = $('invSet');
+    sl.className = sb ? 'on' : '';
+    sl.textContent = sb ? `✨ ${sb.name} (${sb.pieces} piezas ${ItemsCore.TIERS[sb.tier].n} o mejor): +${Math.round(sb.pct * 100)}% empuje y peso, +${Math.round(sb.pct * 50)}% velocidad` + (sb.pieces === 4 ? ', menos recarga' : '')
+                        : '✨ Sets: equipá 3 o 4 piezas (arma, armadura, botas, anillo) Raras o mejores para ganar un bonus extra.';
+    if (sb) sl.style.color = ItemsCore.TIERS[sb.tier].color; else sl.style.color = '';
     // Todos los objetos
     const grid = $('invGrid'); grid.textContent = '';
     const list = [...this.items].sort((a, b) => b.t - a.t || b.p - a.p || a.s.localeCompare(b.s));
@@ -216,7 +238,7 @@ const Inventory = {
     const row = document.createElement('div'); row.className = 'drow';
     const btn = (txt, cls, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.disabled = !!dis; b.onclick = fn; row.append(b); };
     btn(it.e ? 'Quitar' : 'Equipar', 'sec', () => this.act(it.e ? 'unequip' : 'equip', it.id));
-    btn(maxed ? 'Máximo +15' : `⬆️ Mejorar · 🪙${ItemsCore.upgradeCost(it)} · ${ItemsCore.CHANCE[it.p]}%`, '', () => this.act('upgrade', it.id), maxed);
+    btn(maxed ? 'Máximo +15' : `⬆️ Mejorar · 🪙${ItemsCore.upgradeCost(it)}` + (ItemsCore.needsGem(it) ? ' + 💎1' : '') + ` · ${ItemsCore.CHANCE[it.p]}%`, '', () => this.act('upgrade', it.id), maxed);
     btn(`Vender · 🪙${ItemsCore.sellValue(it)}`, 'sec', () => this.act('sell', it.id), it.e);
     const warn = document.createElement('small'); warn.className = 'dwarn';
     warn.textContent = !maxed && it.p >= 7 ? 'Si falla, baja un nivel.' : !maxed && it.p === 6 ? 'Desde acá la mejora puede fallar.' : '';

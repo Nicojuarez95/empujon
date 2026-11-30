@@ -48,6 +48,7 @@ const Net = {
     else if (msg.t === 'cbuff') UI.classBuffToast(msg.c, msg.from);
     else if (msg.t === 'pinv') Party.invited(msg.from, msg.name);
     else if (msg.t === 'note') UI.toast(msg.m);
+    else if (msg.t === 'event') UI.eventAlert(msg);
     else if (msg.t === 'relay') Trade.onMsg(msg.from, msg.name, msg.m || {});
   },
 
@@ -116,7 +117,7 @@ const Net = {
   // Arma lo que se dibuja a partir de los datos fijos (meta) y las posiciones (q)
   buildView(meta, q) {
     return {
-      mode: meta.mode || 'arena', dg: meta.dg || null, st: meta.st, m: meta.m, f: meta.f || [], r: q.r, s: q.s || [], u: q.u || [], mobs: q.m || [], bosses: q.b || [],
+      mode: meta.mode || 'arena', dg: meta.dg || null, ev: meta.ev || null, am: meta.am || 0, st: meta.st, m: meta.m, f: meta.f || [], r: q.r, s: q.s || [], u: q.u || [], mobs: q.m || [], bosses: q.b || [],
       p: meta.p.map((m, k) => {
         const z = q.p[k] || [];
         return { i: m[0], n: m[1], c: m[2], s: m[3], cl: m[4], e: m[5], v: m[6], lv: m[7], back: m[8], hat: m[9], gear: m[10] || [],
@@ -124,7 +125,7 @@ const Net = {
                  qk: (z[6] || 0) / 100, ang: (z[7] || 0) / 100, fly: z[8], bm: z[9] || 0, fk: (z[10] || 0) / 100,
                  bt: [z[11] || 0, z[12] || 0, z[13] || 0], // segundos que le quedan a ⚡ 💪 🛡️
                  hpPct: z[14] ?? 100, respawn: z[15] || 0, hp: z[16] || 0, maxHp: z[17] || 0, uk: (z[18] || 0) / 100,
-                 party: m[8] || 0, cbm: z[19] || 0, bk: (z[20] || 0) / 100, cbt: [z[21] || 0, z[22] || 0, z[23] || 0, z[24] || 0] };
+                 party: m[8] || 0, pet: m[11] || 'none', team: m[12] ?? -1, hill: z[25] || 0, cbm: z[19] || 0, bk: (z[20] || 0) / 100, cbt: [z[21] || 0, z[22] || 0, z[23] || 0, z[24] || 0] };
       }),
     };
   },

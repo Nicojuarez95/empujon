@@ -8,10 +8,10 @@
 const DMG = { dash: 1.0, quake: 1.3, shadow: 1.2, shot: [1.6, 1.0, 1.8] }; // shot: fuego, flecha, hacha
 
 const PvE = {
-  mobs: [], nextId: 1, time: 0, dg: null,
+  mobs: [], nextId: 1, time: 0, dg: null, event: null, eventT: 240,
 
   init() {
-    this.mobs = WORLD.spawns().map(s => this.makeMob(s));
+    this.mobs = WORLD.spawns().map(s => this.makeMob(s)); Sim.pickups = [];
     Sim.game.state = 'play'; Sim.game.r = WORLD.R; Sim.game.msg = '';
   },
   makeMob(s) {
@@ -106,7 +106,7 @@ const PvE = {
     Sim.feed(`🏆 ¡Completaron ${D.n}! Entren al portal para volver`);
     for (const p of Object.values(Sim.players)) {
       if (!WORLD.inDungeon(p.x)) continue;
-      Net.sendTo(p.id, { t: 'xp', n: Math.round(300 + D.bossLv * 40), why: 'dungeon', zone: D.zone, boss: true, dn: D.n });
+      Net.sendTo(p.id, { t: 'xp', n: Math.round(300 + D.bossLv * 40), why: 'dungeon', zone: D.zone, boss: true, dn: D.n, di: dg.i });
     }
   },
 
@@ -122,6 +122,7 @@ const PvE = {
   },
   kill(m, byId) {
     m.dead = true; m.respawn = m.boss ? 90 : 20; m.slamT = 0;
+    if (m.ev) this.eventDone(m, byId);
     Sim.addFx(13, m.x, m.y, m.T.size);
     const xp = WORLD.mobXp(m.T, m.lv);
     // XP para todos los que le pegaron y están cerca (el que lo mató se lleva todo, los demás 60%).
@@ -132,7 +133,7 @@ const PvE = {
     for (const pid of got) {
       const p = Sim.players[pid]; if (!p || Math.hypot(p.x - m.x, p.y - m.y) > CONFIG.PARTY_RANGE) continue;
       const n = Math.round(xp * WORLD.xpMult(m.lv, p.lv) * (pid === byId ? 1 : p.party && killer0 && p.party === killer0.party ? 0.75 : 0.6));
-      Net.sendTo(pid, { t: 'xp', n, why: m.boss ? 'boss' : 'kill', zone: m.zone, boss: m.boss, mob: m.T.n, mt: m.type });
+      Net.sendTo(pid, { t: 'xp', n, why: m.boss ? 'boss' : 'kill', zone: m.zone, boss: m.boss, mob: m.T.n, mt: m.type, ev: !!m.ev });
     }
     m.contrib = {};
     const killer = Sim.players[byId];
@@ -186,7 +187,7 @@ const PvE = {
   // ---------- Monstruos ----------
   updateMob(m, dt, ps) {
     if (m.dead) {
-      if (m.dungeon) return;
+      if (m.dungeon || m.ev) return;
       m.respawn -= dt;
       if (m.respawn <= 0) Object.assign(m, { dead: false, hp: m.maxHp, x: m.hx, y: m.hy, vx: 0, vy: 0, target: null, returning: false });
       return;
@@ -200,7 +201,7 @@ const PvE = {
     if (!near) return;
     // Volver a casa si se alejó demasiado (se cura al volver)
     const fromHome = Math.hypot(m.x - m.hx, m.y - m.hy);
-    if (!m.dungeon && fromHome > (m.boss ? 900 : 700)) { m.returning = true; m.target = null; }
+    if (!m.dungeon && !m.ev && fromHome > (m.boss ? 900 : 700)) { m.returning = true; m.target = null; }
     let tx = null, ty = null, speed = T.speed;
     if (m.returning) {
       tx = m.hx; ty = m.hy; speed *= 1.4;
@@ -321,6 +322,7 @@ const PvE = {
       } else if (p.fly <= 0 && Math.hypot(p.x, p.y) > WORLD.R) this.die(p, null);
     }
     this.updatePickups(dt, ps);
+    this.updateEvent(dt, ps);
     for (const m of this.mobs) this.updateMob(m, dt, ps);
     this.updateShots(ps, dt);
     Sim.updateUlts(dt);
@@ -336,6 +338,34 @@ const PvE = {
       }
     }
     Sim.broadcast(ps);
+  },
+
+  // ---------- Evento de mundo: cada 5–7 minutos aparece el Coloso Ancestral en una zona con jugadores ----------
+  updateEvent(dt, ps) {
+    const E = this.event;
+    if (E) {
+      E.life -= dt;
+      if (E.dead || E.life <= 0) {
+        if (!E.dead) Sim.feed(`🌫️ El ${E.T.n} se fue... ¡la próxima será!`);
+        this.mobs = this.mobs.filter(m => m !== E); this.event = null; this.eventT = 300 + Math.random() * 120;
+      }
+      return;
+    }
+    this.eventT -= dt; if (this.eventT > 0) return;
+    const out = ps.filter(p => p.alive && !WORLD.inDungeon(p.x) && WORLD.zoneIndex(p.x, p.y) > 0);
+    if (!out.length) { this.eventT = 45; return; }
+    const who = out[Math.floor(Math.random() * out.length)], zi = WORLD.zoneIndex(who.x, who.y), Z = WORLD.ZONES[zi];
+    const avg = ps.reduce((a, p) => a + p.lv, 0) / ps.length, lv = Math.max(Z.lv[0] + 2, Math.min(34, Math.round(avg + 3)));
+    const a = Math.random() * Math.PI * 2, d = Z.r0 + 150 + Math.random() * (Z.r1 - Z.r0 - 300);
+    const m = this.makeMob({ type: 'colossus', zone: zi, x: Math.cos(a) * d, y: Math.sin(a) * d, lv, boss: true });
+    m.maxHp = m.hp = Math.round(m.maxHp * (0.6 + 0.4 * ps.length));   // más fuerte con más jugadores
+    m.ev = true; m.life = 300; this.mobs.push(m); this.event = m;
+    Sim.feed(`🚨 ¡EVENTO! Apareció el ${m.T.n} Nv ${lv} en ${Z.e} ${Z.n}`);
+    for (const p of ps) Net.sendTo(p.id, { t: 'event', z: zi, lv, x: Math.round(m.x), y: Math.round(m.y) });
+  },
+  eventDone(m, byId) {
+    const k = Sim.players[byId];
+    Sim.feed(`🏆 ¡${k ? k.name : 'Alguien'} y compañía derrotaron al ${m.T.n}!`);
   },
 
   // ---------- Potenciadores en el mundo: aparecen cerca de los jugadores que están afuera del pueblo ----------
@@ -370,5 +400,5 @@ const PvE = {
     return out;
   },
   // Para el minimapa: dónde están los jefes vivos
-  bosses() { return this.mobs.filter(m => m.boss && !m.dungeon).map(m => [Math.round(m.hx), Math.round(m.hy), m.dead ? 0 : 1]); },
+  bosses() { return this.mobs.filter(m => m.boss && !m.dungeon && !m.ev).map(m => [Math.round(m.hx), Math.round(m.hy), m.dead ? 0 : 1]); },
 };

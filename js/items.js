@@ -80,11 +80,25 @@
       const v = bonus(it), st = SLOTS[s].stat;
       if (st === 'cdr') out.cdr = Math.max(0.6, 1 - v); else out[st] = 1 + Math.min(v, 0.6);
     }
+    const sb = setBonus(gear);
+    if (sb) { out.knock *= 1 + sb.pct; out.mass *= 1 + sb.pct; out.speed *= 1 + sb.pct / 2; if (sb.pieces === 4) out.cdr = Math.max(0.55, out.cdr * (1 - sb.pct / 2)); }
     return out;
   }
+  // Sets: con 3 o 4 piezas (arma, armadura, botas, anillo) del mismo tier o mejor, bonus extra a todo
+  const SET_SLOTS = ['weapon', 'armor', 'boots', 'ring'];
+  const SET_NAMES = ['', 'Set del Explorador', 'Set del Campeón', 'Set del Dragón', 'Set de los Dioses'];
+  function setBonus(gear) {
+    const ts = SET_SLOTS.map(s => gear && gear[s] ? gear[s].t : -1).sort((a, b) => b - a);
+    const t4 = ts[3], t3 = ts[2];
+    if (t4 >= 1) return { tier: t4, pieces: 4, pct: 0.08 * t4, name: SET_NAMES[t4] };
+    if (t3 >= 1) return { tier: t3, pieces: 3, pct: 0.04 * t3, name: SET_NAMES[t3] };
+    return null;
+  }
+  // Mejorar a +7 o más pide una 💎 Joya del Alma
+  const needsGem = it => it.p >= 6;
   // Nivel de brillo: 0 nada, 1 desde +4, 2 desde +7, 3 desde +10, 4 desde +13
   const glow = p => p >= 13 ? 4 : p >= 10 ? 3 : p >= 7 ? 2 : p >= 4 ? 1 : 0;
 
   root.ItemsCore = { TIERS, SLOTS, SLOT_IDS, MAX_PLUS, MAX_ITEMS, CHANCE, clampI, bonus, flyStats, clean, roll,
-                     upgradeCost, sellValue, upgrade, name, emoji, statText, gearStats, glow };
+                     upgradeCost, sellValue, upgrade, name, emoji, statText, gearStats, glow, setBonus, needsGem, SET_NAMES };
 })(typeof window !== 'undefined' ? window : globalThis);
