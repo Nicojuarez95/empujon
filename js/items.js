@@ -4,25 +4,36 @@
 //  así las reglas son exactamente las mismas en los dos lados.
 // =====================================================================
 (function (root) {
+  // Nombre de cada tier según el género del objeto: m (el arco), f (la espada), fp (las botas)
   const TIERS = [
-    { n: 'Común',      color: '#c9c9c9', mult: 1 },
-    { n: 'Raro',       color: '#4dabff', mult: 1.35 },
-    { n: 'Épico',      color: '#b06bff', mult: 1.75 },
-    { n: 'Legendario', color: '#ffb02e', mult: 2.25 },
-    { n: 'Mítico',     color: '#ff3b6b', mult: 3 },
+    { n: 'Común',      g: { m: 'Común', f: 'Común', fp: 'Comunes' },                color: '#c9c9c9', mult: 1 },
+    { n: 'Raro',       g: { m: 'Raro', f: 'Rara', fp: 'Raras' },                     color: '#4dabff', mult: 1.35 },
+    { n: 'Épico',      g: { m: 'Épico', f: 'Épica', fp: 'Épicas' },                  color: '#b06bff', mult: 1.75 },
+    { n: 'Legendario', g: { m: 'Legendario', f: 'Legendaria', fp: 'Legendarias' },   color: '#ffb02e', mult: 2.25 },
+    { n: 'Mítico',     g: { m: 'Mítico', f: 'Mítica', fp: 'Míticas' },               color: '#ff3b6b', mult: 3 },
   ];
   // Cada tipo de objeto mejora una estadística
   const SLOTS = {
-    weapon: { n: 'Arma',     stat: 'knock', base: 0.05, label: 'de empuje',
-              bases: [{ n: 'Espada', e: '🗡️' }, { n: 'Báculo', e: '🪄' }, { n: 'Arco', e: '🏹' }, { n: 'Hacha', e: '🪓' }] },
-    armor:  { n: 'Armadura', stat: 'mass',  base: 0.05, label: 'de peso',
-              bases: [{ n: 'Coraza', e: '🛡️' }, { n: 'Túnica', e: '👘' }, { n: 'Cota', e: '🦺' }] },
-    boots:  { n: 'Botas',    stat: 'speed', base: 0.04, label: 'de velocidad',
-              bases: [{ n: 'Botas', e: '👢' }, { n: 'Sandalias', e: '🩴' }] },
-    ring:   { n: 'Anillo',   stat: 'cdr',   base: 0.03, label: 'menos de recarga',
-              bases: [{ n: 'Anillo', e: '💍' }, { n: 'Amuleto', e: '📿' }] },
+    weapon: { n: 'Arma',     stat: 'knock', base: 0.05, label: 'de empuje', weight: 1,
+              bases: [{ n: 'Espada', e: '🗡️', g: 'f' }, { n: 'Báculo', e: '🪄', g: 'm' }, { n: 'Arco', e: '🏹', g: 'm' }, { n: 'Hacha', e: '🪓', g: 'f' }] },
+    armor:  { n: 'Armadura', stat: 'mass',  base: 0.05, label: 'de peso', weight: 1,
+              bases: [{ n: 'Coraza', e: '🛡️', g: 'f' }, { n: 'Túnica', e: '👘', g: 'f' }, { n: 'Cota de malla', e: '🦺', g: 'f' }] },
+    boots:  { n: 'Botas',    stat: 'speed', base: 0.04, label: 'de velocidad', weight: 1,
+              bases: [{ n: 'Botas', e: '👢', g: 'fp' }, { n: 'Sandalias', e: '🩴', g: 'fp' }] },
+    ring:   { n: 'Anillo',   stat: 'cdr',   base: 0.03, label: 'menos de recarga', weight: 1,
+              bases: [{ n: 'Anillo', e: '💍', g: 'm' }, { n: 'Amuleto', e: '📿', g: 'm' }] },
+    // Alas: te dejan volar sobre la lava. Cuanto mejor el tier y la mejora, más tiempo y más rápido.
+    wings:  { n: 'Alas',     stat: 'fly',   label: 'de vuelo', weight: 0.6,
+              bases: [{ n: 'Alas de ángel', e: '🪽', g: 'fp', fly: 1.2, speed: 1.15 },
+                      { n: 'Alas de dragón', e: '🐉', g: 'fp', fly: 1.6, speed: 1.1 },
+                      { n: 'Alas de hada', e: '🦋', g: 'fp', fly: 1.0, speed: 1.4 }] },
   };
   const SLOT_IDS = Object.keys(SLOTS);
+  // Vuelo de unas alas: segundos y multiplicador de velocidad
+  function flyStats(it) {
+    const B = SLOTS.wings.bases[it.b];
+    return { fly: Math.min(3.5, B.fly * (1 + 0.2 * it.t) * (1 + 0.04 * it.p)), flySpeed: B.speed + 0.04 * it.t + 0.01 * it.p };
+  }
   const MAX_PLUS = 15, MAX_ITEMS = 40;
   const DROP = [60, 26, 10, 3.5, 0.5];                  // probabilidad de cada tier (%)
   // Probabilidad de pasar de +p a +p+1. Si falla desde +7, baja un nivel.
@@ -37,7 +48,10 @@
   }
   // Tira un objeto al azar. luck > 0 sube la chance de tiers altos.
   function roll(luck = 0, rnd = Math.random) {
-    const s = SLOT_IDS[Math.floor(rnd() * SLOT_IDS.length)];
+    const ws = SLOT_IDS.map(k => SLOTS[k].weight), wt = ws.reduce((a, b) => a + b, 0);
+    let rs = rnd() * wt, si = 0;
+    while (si < ws.length - 1 && rs >= ws[si]) { rs -= ws[si]; si++; }
+    const s = SLOT_IDS[si];
     const w = DROP.map((x, i) => i ? x * (1 + luck * i) : x), tot = w.reduce((a, b) => a + b, 0);
     let r = rnd() * tot, t = 0;
     while (t < w.length - 1 && r >= w[t]) { r -= w[t]; t++; }
@@ -51,14 +65,18 @@
     if (ok) it.p++; else if (it.p >= 7) it.p--;
     return ok;
   }
-  const name = it => `${SLOTS[it.s].bases[it.b].n} ${TIERS[it.t].n}` + (it.p ? ` +${it.p}` : '');
+  const name = it => { const B = SLOTS[it.s].bases[it.b]; return `${B.n} ${TIERS[it.t].g[B.g]}` + (it.p ? ` +${it.p}` : ''); };
   const emoji = it => SLOTS[it.s].bases[it.b].e;
-  const statText = it => `+${Math.round(bonus(it) * 100)}% ${SLOTS[it.s].label}`;
+  const statText = it => {
+    if (it.s === 'wings') { const f = flyStats(it); return `Volás ${f.fly.toFixed(1).replace('.', ',')} s, ${Math.round((f.flySpeed - 1) * 100)}% más rápido`; }
+    return `+${Math.round(bonus(it) * 100)}% ${SLOTS[it.s].label}`;
+  };
   // Bonos totales de lo equipado (con topes para que no se rompa el juego)
   function gearStats(gear) {
-    const out = { knock: 1, mass: 1, speed: 1, cdr: 1 };
+    const out = { knock: 1, mass: 1, speed: 1, cdr: 1, fly: 0, flySpeed: 1 };
     for (const s of SLOT_IDS) {
       const it = gear && gear[s]; if (!it) continue;
+      if (s === 'wings') { Object.assign(out, flyStats(it)); continue; }
       const v = bonus(it), st = SLOTS[s].stat;
       if (st === 'cdr') out.cdr = Math.max(0.6, 1 - v); else out[st] = 1 + Math.min(v, 0.6);
     }
@@ -67,6 +85,6 @@
   // Nivel de brillo: 0 nada, 1 desde +4, 2 desde +7, 3 desde +10, 4 desde +13
   const glow = p => p >= 13 ? 4 : p >= 10 ? 3 : p >= 7 ? 2 : p >= 4 ? 1 : 0;
 
-  root.ItemsCore = { TIERS, SLOTS, SLOT_IDS, MAX_PLUS, MAX_ITEMS, CHANCE, clampI, bonus, clean, roll,
+  root.ItemsCore = { TIERS, SLOTS, SLOT_IDS, MAX_PLUS, MAX_ITEMS, CHANCE, clampI, bonus, flyStats, clean, roll,
                      upgradeCost, sellValue, upgrade, name, emoji, statText, gearStats, glow };
 })(typeof window !== 'undefined' ? window : globalThis);

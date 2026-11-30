@@ -18,7 +18,7 @@ const CONFIG = {
   KO_WINDOW: 4,                // segundos en los que un empujón cuenta como KO
   PICKUP: { every: [2.5, 4.5], max: 7, radius: 34 },
   NET_EVERY: 3,                // manda el estado cada 3 ticks (20 veces por segundo)
-  PREFIX: 'empujon-juego-v5-', // cambiarlo hace que no se mezclen versiones viejas
+  PREFIX: 'empujon-juego-v6-', // cambiarlo hace que no se mezclen versiones viejas
 };
 
 const COLORS = ['#ff4d6d', '#4dabff', '#ffd43b', '#69db7c', '#da77f2', '#ff922b', '#3bc9db', '#f8f9fa'];
@@ -42,13 +42,8 @@ const SHOTS = [
   { speed: 660,  life: 1.0, rad: 14, knock: 720 },
 ];
 
-// Objetos equipables. lv = nivel en el que se desbloquea.
+// Cosméticos que se desbloquean por nivel. lv = nivel en el que se desbloquea.
 const ITEMS = {
-  back: [
-    { id: 'none',   n: 'Nada',            e: '—',  lv: 1 },
-    { id: 'angel',  n: 'Alas de ángel',   e: '🪽', lv: 3, fly: 1.3, desc: 'Volá 1,3 s: pasás sobre la lava y nadie te toca.' },
-    { id: 'dragon', n: 'Alas de dragón',  e: '🐉', lv: 6, fly: 2.2, flySpeed: 1.3, desc: 'Volá 2,2 s y más rápido.' },
-  ],
   hat: [
     { id: 'none',  n: 'Nada',     e: '—',  lv: 1 },
     { id: 'horns', n: 'Cuernos',  e: '😈', lv: 4,  desc: 'Solo para facha.' },
@@ -56,8 +51,8 @@ const ITEMS = {
     { id: 'crown', n: 'Corona',   e: '👑', lv: 10, desc: 'Para los que llegan a nivel 10.' },
   ],
 };
-const SLOT_NAMES = { back: 'Espalda', hat: 'Sombrero' };
-// Las estadísticas (arma, armadura, botas, anillo) vienen de los objetos: ver js/items.js
+const SLOT_NAMES = { hat: 'Sombrero' };
+// Arma, armadura, botas, anillo y alas son objetos con tier y mejora: ver js/items.js
 
 // Potenciadores que aparecen en el mapa
 const POWERUPS = [

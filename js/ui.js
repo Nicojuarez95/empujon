@@ -105,7 +105,7 @@ const UI = {
     if (logged) $('acctName').textContent = Profile.data.name;
     $('name').hidden = logged;
     if (!logged && document.activeElement !== $('name')) $('name').value = Profile.data.name;
-    const hasWings = !!Profile.item('back').fly;
+    const hasWings = !!Inventory.gear().wings;
     $('flyBtn').style.display = hasWings ? '' : 'none';
     $('lvChip').textContent = `⭐ Nv ${lv}` + (logged ? ' ☁️' : '');
   },

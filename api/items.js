@@ -30,6 +30,16 @@ export default route(['POST'], async req => {
       }
       out.item = it;
     }
+  } else if (b.action === 'starter') {
+    // Regalo único: quien ya era nivel 3+ (cuando las alas eran por nivel) recibe Alas de ángel Comunes
+    const ok = await sql`update empujon_players set starter_wings = true
+      where id = ${pid} and starter_wings = false and xp >= 300
+        and not exists (select 1 from empujon_items where player_id = ${pid} and slot = 'wings')
+      returning id`;
+    if (ok.length) {
+      await sql`insert into empujon_items (player_id, slot, base, tier, plus, equipped) values (${pid}, 'wings', 0, 0, 0, true)`;
+      out.item = { s: 'wings', b: 0, t: 0, p: 0 };
+    }
   } else {
     const id = clampInt(b.id, 1, Number.MAX_SAFE_INTEGER);
     const [row] = await sql`select id, slot, base, tier, plus, equipped from empujon_items where id = ${id} and player_id = ${pid}`;

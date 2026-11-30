@@ -93,9 +93,15 @@ const Render = {
     head.position.y = 39; body.add(head);
     const eyeM = new THREE.MeshBasicMaterial({ color: '#111' });
     for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 6), eyeM); e.position.set(s * 4.2, 41, 10); body.add(e); }
-    addClassGear(body, p.cl);
+    // Equipo visible: cada objeto se dibuja con su forma y el color de su tier
+    const gear = parseGear(p.gear);
+    addClassGear(body, p.cl, !!gear.weapon);
     addHat(body, p.hat, p.cl);
-    const wings = addWings(body, p.back);
+    const armorMats = gear.armor ? addArmor(body, gear.armor) : [];
+    if (gear.boots) addBoots(body, gear.boots);
+    if (gear.ring) addRing(body, gear.ring);
+    const weaponTip = gear.weapon ? addWeapon(body, gear.weapon) : null;
+    const wings = gear.wings ? addWings(body, gear.wings) : null;
     g.add(body);
     const sh = new THREE.Mesh(this.shadowGeo, this.shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.9; g.add(sh);
     if (p.i === S.myId) {
@@ -108,9 +114,8 @@ const Render = {
       new THREE.MeshBasicMaterial({ color: '#9b8cff', transparent: true, opacity: 0.25, depthWrite: false }));
     shield.position.y = 24; shield.visible = false; g.add(shield);
     this.scene.add(g);
-    return { g, body, torso, sh, aura, shield, wings, x: p.x, y: p.y, name: null, nameKey: '', emo: null, emoKey: -1,
-             buffSpr: null, buffKey: '', trailT: 0, key: [p.cl, p.c, p.back, p.hat].join('|'), lift: 0,
-             gearKey: '', gfx: null };
+    return { g, body, torso, sh, aura, shield, wings, weaponTip, armorMats, gear, x: p.x, y: p.y, name: null, nameKey: '', emo: null, emoKey: -1,
+             buffSpr: null, buffKey: '', trailT: 0, key: playerKey(p), lift: 0, gearKey: '', gfx: null };
   },
   removePlayer(id) {
     const m = this.pmeshes[id]; if (!m) return;
@@ -135,17 +140,20 @@ const Render = {
     const key = gear.join(',');
     if (key !== m.gearKey) {
       m.gearKey = key; this.clearGearFx(m);
-      const it = k => gear[k * 2] >= 0 ? { t: gear[k * 2], p: gear[k * 2 + 1], color: ItemsCore.TIERS[gear[k * 2]].color, g: ItemsCore.glow(gear[k * 2 + 1]) } : null;
-      const weapon = it(0), armor = it(1), boots = it(2), ring = it(3);
-      const all = [weapon, armor, boots, ring].filter(Boolean);
+      const { weapon, armor, boots, ring, wings } = m.gear;
+      const all = [weapon, armor, boots, ring, wings].filter(Boolean);
       const best = all.sort((a, b) => b.p - a.p || b.t - a.t)[0];
       const fx = m.gfx = { objs: [], orbit: [], armor: null };
       // Arma: bola de luz en la mano, más grande cuanto más mejorada
       if (weapon && weapon.g) {
-        const s = this.glowSprite(weapon.color, 14 + weapon.g * 12); s.position.set(CONFIG.PR + 2, 22, 8);
-        m.body.add(s); fx.objs.push(s); fx.weapon = s;
+        const s = this.glowSprite(weapon.color, 14 + weapon.g * 12);
+        (m.weaponTip || m.body).add(s); fx.objs.push(s); fx.weapon = s;
       }
-      if (armor && armor.g) fx.armor = { color: armor.color, k: 0.12 * armor.g };
+      if (armor && armor.g) fx.armor = { color: armor.color, k: 0.15 + 0.15 * armor.g };
+      // Alas desde +4: puntas brillantes
+      if (wings && wings.g && m.wings) for (const w of m.wings) {
+        const s = this.glowSprite(wings.color, 10 + wings.g * 7); s.position.set(44, 24, 1); w.children[0].add(s); fx.objs.push(s);
+      }
       // Botas desde +7: luces en los pies
       if (boots && boots.g >= 2) for (const x of [-7, 7]) {
         const s = this.glowSprite(boots.color, 10 + boots.g * 4); s.position.set(x, 3, 0); m.body.add(s); fx.objs.push(s);
@@ -273,7 +281,7 @@ const Render = {
     for (const p of view.p) {
       seen.add(p.i);
       let m = this.pmeshes[p.i];
-      const key = [p.cl, p.c, p.back, p.hat].join('|');
+      const key = playerKey(p);
       if (m && m.key !== key) { this.removePlayer(p.i); m = null; }
       if (!m) m = this.pmeshes[p.i] = this.makePlayer(p);
       if (Math.hypot(p.x - m.x, p.y - m.y) > 100) { m.x = p.x; m.y = p.y; } // teletransporte: saltar directo
@@ -301,13 +309,16 @@ const Render = {
       m.shield.visible = !!shield;
       if (shield) { m.shield.material.opacity = 0.22 + Math.sin(now / 150) * 0.08; m.shield.scale.setScalar(1 + Math.sin(now / 200) * 0.05); }
       const gfx = this.gearFx(m, p.gear || [], now);
+      const bodyMats = [m.torso.material, ...m.armorMats];
       if (power || speed) {
-        m.torso.material.emissive.set(power ? '#ff2020' : '#b38f00');
-        m.torso.material.emissiveIntensity = 0.55 + Math.sin(now / 90) * 0.3;
-      } else if (gfx.armor) {          // la armadura mejorada hace brillar el cuerpo
-        m.torso.material.emissive.set(gfx.armor.color);
-        m.torso.material.emissiveIntensity = gfx.armor.k * (0.75 + 0.25 * Math.sin(now / 250));
-      } else m.torso.material.emissive.set('#000000');
+        for (const mm of bodyMats) { mm.emissive.set(power ? '#ff2020' : '#b38f00'); mm.emissiveIntensity = 0.55 + Math.sin(now / 90) * 0.3; }
+      } else {
+        m.torso.material.emissive.set('#000000');
+        for (const mm of m.armorMats) {   // la armadura mejorada late con el color de su tier
+          mm.emissive.set(mm.userData.tc);
+          mm.emissiveIntensity = gfx.armor ? gfx.armor.k * (0.75 + 0.25 * Math.sin(now / 250)) : mm.userData.base;
+        }
+      }
       if (speed && now - m.trailT > 55) { m.trailT = now; this.spawnFx(6, m.x, m.y); }
       const buffKey = [0, 1, 3].filter(k => bm & (1 << k)).map(k => POWERUPS[k].e).join('');
       if (buffKey !== m.buffKey) {
@@ -404,24 +415,27 @@ function disposeSprite(s) { if (!s) return; if (s.parent) s.parent.remove(s); s.
 function addPart(g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) {
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o;
 }
-function addClassGear(g, cls) {
+function addClassGear(g, cls, hasWeapon) {
   const PR = CONFIG.PR;
-  if (cls === 0) {        // Guerrero: casco y escudo
+  // El sombrero/casco de la clase siempre se ve; el arma de la clase solo si no tenés un arma equipada
+  if (cls === 0) {        // Guerrero: casco y escudo (en la otra mano)
     addPart(g, new THREE.SphereGeometry(12.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#9aa3ad'), 0, 40, 0);
     addPart(g, new THREE.BoxGeometry(3, 10, 2), mat('#9aa3ad'), 0, 50, 0);
-    addPart(g, new THREE.CylinderGeometry(13, 13, 3, 20), mat('#8a5a2b'), PR + 2, 20, 4, 0, 0, Math.PI / 2);
-    addPart(g, new THREE.CylinderGeometry(5, 5, 3.4, 12), mat('#c9ccd1'), PR + 2.2, 20, 4, 0, 0, Math.PI / 2);
+    addPart(g, new THREE.CylinderGeometry(13, 13, 3, 20), mat('#8a5a2b'), -PR - 2, 20, 4, 0, 0, Math.PI / 2);
+    addPart(g, new THREE.CylinderGeometry(5, 5, 3.4, 12), mat('#c9ccd1'), -PR - 2.2, 20, 4, 0, 0, Math.PI / 2);
   } else if (cls === 1) { // Mago: sombrero y bastón
     addPart(g, new THREE.ConeGeometry(14, 30, 16), mat('#5b3fd1'), 0, 60, 0, -0.15);
     addPart(g, new THREE.CylinderGeometry(17, 17, 2, 20), mat('#5b3fd1'), 0, 46, 0);
-    addPart(g, new THREE.CylinderGeometry(1.6, 1.6, 50, 8), mat('#7a4a22'), -PR - 3, 26, 6);
-    addPart(g, new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: '#7df9ff' }), -PR - 3, 53, 6);
+    if (!hasWeapon) {
+      addPart(g, new THREE.CylinderGeometry(1.6, 1.6, 50, 8), mat('#7a4a22'), -PR - 3, 26, 6);
+      addPart(g, new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: '#7df9ff' }), -PR - 3, 53, 6);
+    }
   } else if (cls === 2) { // Pícaro: capucha y dagas
     addPart(g, new THREE.ConeGeometry(13.5, 22, 16), mat('#2b2b36'), 0, 50, -2, -0.25);
-    for (const s of [-1, 1]) addPart(g, new THREE.BoxGeometry(2, 2, 16), mat('#d9dde3'), s * (PR + 2), 18, 10);
+    if (!hasWeapon) for (const s of [-1, 1]) addPart(g, new THREE.BoxGeometry(2, 2, 16), mat('#d9dde3'), s * (PR + 2), 18, 10);
   } else {                // Arquero: gorro y arco
     addPart(g, new THREE.ConeGeometry(12, 16, 16), mat('#3f8f3a'), 0, 50, 0, 0, 0, 0.35);
-    addPart(g, new THREE.TorusGeometry(16, 1.6, 6, 20, Math.PI), mat('#8a5a2b'), -PR - 3, 24, 4, 0, Math.PI / 2, Math.PI / 2);
+    if (!hasWeapon) addPart(g, new THREE.TorusGeometry(16, 1.6, 6, 20, Math.PI), mat('#8a5a2b'), -PR - 3, 24, 4, 0, Math.PI / 2, Math.PI / 2);
   }
 }
 function addHat(g, hat, cls) {
@@ -436,19 +450,117 @@ function addHat(g, hat, cls) {
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; addPart(g, new THREE.ConeGeometry(2.6, 7, 6), gold, Math.cos(a) * 9, top + 6, Math.sin(a) * 9); }
   }
 }
-function addWings(g, back) {
-  const it = ITEMS.back.find(i => i.id === back);
-  if (!it || !it.fly) return null;
+// ---------- Objetos equipados (se ven en el personaje) ----------
+// gear viene por la red como [modelo, tier, +nivel] de cada ranura (tier -1 = nada)
+function parseGear(arr) {
+  const out = {};
+  ItemsCore.SLOT_IDS.forEach((s, k) => {
+    const t = arr ? arr[k * 3 + 1] : -1;
+    if (t >= 0) out[s] = { b: arr[k * 3], t, p: arr[k * 3 + 2], color: ItemsCore.TIERS[t].color, g: ItemsCore.glow(arr[k * 3 + 2]) };
+  });
+  return out;
+}
+function playerKey(p) { return [p.cl, p.c, p.hat, (p.gear || []).join(',')].join('|'); }
+// Material del color del tier; brilla un poco más cuanto más mejorado
+function tierMat(it, extra = 0) {
+  const c = new THREE.Color(it.color);
+  const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.12 + 0.1 * it.g + extra });
+  m.userData = { tc: it.color, base: m.emissiveIntensity };
+  return m;
+}
+const WOOD = () => mat('#6b4423');
+function addWeapon(g, it) {
+  const hand = new THREE.Group(); hand.position.set(CONFIG.PR + 3, 18, 8); g.add(hand);
+  const m = tierMat(it), tip = new THREE.Object3D();
+  if (it.b === 0) {        // Espada
+    addPart(hand, new THREE.BoxGeometry(3, 32, 1.4), m, 0, 20, 0);
+    addPart(hand, new THREE.ConeGeometry(2.1, 6, 4), m, 0, 39, 0, 0, Math.PI / 4);
+    addPart(hand, new THREE.BoxGeometry(12, 2.4, 3.5), mat('#5a4a2a'), 0, 3.5, 0);
+    addPart(hand, new THREE.CylinderGeometry(1.4, 1.4, 8, 8), WOOD(), 0, -1.5, 0);
+    tip.position.set(0, 30, 0);
+  } else if (it.b === 1) { // Báculo
+    addPart(hand, new THREE.CylinderGeometry(1.7, 1.7, 56, 8), WOOD(), 0, 10, 0);
+    addPart(hand, new THREE.TorusGeometry(5, 1.2, 6, 16), m, 0, 40, 0);
+    addPart(hand, new THREE.SphereGeometry(4.5, 14, 10), m, 0, 40, 0);
+    tip.position.set(0, 40, 0);
+  } else if (it.b === 2) { // Arco
+    addPart(hand, new THREE.TorusGeometry(18, 1.9, 6, 20, Math.PI), m, 0, 12, 0, 0, Math.PI / 2, Math.PI / 2);
+    addPart(hand, new THREE.CylinderGeometry(0.45, 0.45, 36, 4), mat('#f2f2f2'), 0, 12, 0);
+    tip.position.set(0, 12, 18);
+  } else {                 // Hacha
+    addPart(hand, new THREE.CylinderGeometry(1.6, 1.6, 40, 8), WOOD(), 0, 12, 0);
+    addPart(hand, new THREE.BoxGeometry(2.2, 16, 13), m, 0, 26, 6);
+    addPart(hand, new THREE.CylinderGeometry(8, 8, 2.3, 16, 1, false, 0, Math.PI), m, 0, 26, 12.5, 0, 0, Math.PI / 2);
+    tip.position.set(0, 26, 10);
+  }
+  hand.add(tip);
+  return tip;
+}
+function addArmor(g, it) {
+  const PR = CONFIG.PR, m = tierMat(it), mats = [m];
+  if (it.b === 0) {        // Coraza: pecho de metal con hombreras
+    addPart(g, new THREE.CylinderGeometry(PR * 0.8, PR * 0.98, 19, 16), m, 0, 21, 0);
+    for (const s of [-1, 1]) addPart(g, new THREE.SphereGeometry(6.8, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, s * PR * 0.78, 28.5, 0);
+    addPart(g, new THREE.BoxGeometry(5, 12, 2), m, 0, 22, PR * 0.86);
+  } else if (it.b === 1) { // Túnica: larga hasta el piso, con cinturón
+    addPart(g, new THREE.CylinderGeometry(PR * 0.78, PR * 1.18, 31, 16), m, 0, 15.5, 0);
+    addPart(g, new THREE.CylinderGeometry(PR * 0.92, PR * 0.92, 3, 16), mat('#3b2a1a'), 0, 17, 0);
+    const hood = tierMat(it); mats.push(hood);
+    addPart(g, new THREE.TorusGeometry(9, 2.6, 8, 16), hood, 0, 31, -1, Math.PI / 2);
+  } else {                 // Cota de malla: anillos con cinturón
+    addPart(g, new THREE.CylinderGeometry(PR * 0.8, PR * 1.04, 24, 16), m, 0, 17, 0);
+    const dark = tierMat(it, -0.1); dark.color.multiplyScalar(0.6); mats.push(dark);
+    for (const y of [10, 16, 22]) addPart(g, new THREE.TorusGeometry(PR * 0.9 - (y - 10) * 0.12, 0.8, 4, 24), dark, 0, y, 0, Math.PI / 2);
+    addPart(g, new THREE.CylinderGeometry(PR * 1.0, PR * 1.0, 3, 16), mat('#4a3a2a'), 0, 7, 0);
+  }
+  return mats;
+}
+function addBoots(g, it) {
+  const m = tierMat(it), z = CONFIG.PR - 4;
+  for (const s of [-1, 1]) {
+    if (it.b === 0) {      // Botas
+      addPart(g, new THREE.BoxGeometry(8, 9, 12), m, s * 7, 4.5, z);
+      addPart(g, new THREE.BoxGeometry(9, 2.5, 9), m, s * 7, 9.5, z - 2);
+    } else {               // Sandalias
+      addPart(g, new THREE.BoxGeometry(8, 2.5, 13), m, s * 7, 1.3, z + 0.5);
+      addPart(g, new THREE.BoxGeometry(8.4, 1.5, 2), m, s * 7, 4, z + 2);
+    }
+  }
+}
+function addRing(g, it) {
+  const m = tierMat(it, 0.2);
+  if (it.b === 0) {        // Anillo en la otra mano, con piedra
+    addPart(g, new THREE.TorusGeometry(3.2, 1.1, 6, 12), mat('#d4af37'), -CONFIG.PR - 2, 14, 9, 0, Math.PI / 2);
+    addPart(g, new THREE.OctahedronGeometry(2.6), m, -CONFIG.PR - 2, 17, 9);
+  } else {                 // Amuleto colgando en el pecho
+    addPart(g, new THREE.TorusGeometry(8.5, 0.6, 4, 20), mat('#d4af37'), 0, 30, 2, Math.PI / 2 - 0.35);
+    addPart(g, new THREE.OctahedronGeometry(3.6), m, 0, 25, CONFIG.PR * 0.78);
+  }
+}
+// Alas: la forma depende del modelo (ángel, dragón, hada); el tamaño y el color, del tier
+function addWings(g, it) {
   const shape = new THREE.Shape();
-  shape.moveTo(0, 0); shape.quadraticCurveTo(18, 32, 52, 30); shape.lineTo(45, 20); shape.lineTo(50, 12);
-  shape.lineTo(38, 8); shape.lineTo(42, 0); shape.lineTo(24, -2); shape.quadraticCurveTo(10, -6, 0, 0);
+  if (it.b === 1) {        // dragón: membrana con puntas
+    shape.moveTo(0, 0); shape.lineTo(14, 26); shape.lineTo(54, 34); shape.lineTo(48, 18); shape.lineTo(40, 22);
+    shape.lineTo(36, 8); shape.lineTo(28, 14); shape.lineTo(24, 0); shape.lineTo(14, 6); shape.lineTo(0, 0);
+  } else if (it.b === 2) { // hada: dos lóbulos redondeados
+    shape.moveTo(0, 2); shape.bezierCurveTo(10, 40, 50, 44, 46, 18); shape.bezierCurveTo(44, 8, 30, 6, 18, 4);
+    shape.bezierCurveTo(40, -2, 44, -22, 26, -20); shape.bezierCurveTo(14, -18, 4, -8, 0, 2);
+  } else {                 // ángel: plumas
+    shape.moveTo(0, 0); shape.quadraticCurveTo(18, 32, 52, 30); shape.lineTo(45, 20); shape.lineTo(50, 12);
+    shape.lineTo(38, 8); shape.lineTo(42, 0); shape.lineTo(24, -2); shape.quadraticCurveTo(10, -6, 0, 0);
+  }
   const geo = new THREE.ShapeGeometry(shape);
-  const m = new THREE.MeshLambertMaterial({ color: back === 'dragon' ? '#8b1e1e' : '#f4f4ff', side: THREE.DoubleSide,
-                                            emissive: back === 'dragon' ? '#2a0000' : '#3a3a55' });
+  const c = new THREE.Color(it.color);
+  if (it.b === 0) c.lerp(new THREE.Color('#ffffff'), 0.55);
+  if (it.b === 1) c.lerp(new THREE.Color('#000000'), 0.35);
+  const m = new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, emissive: new THREE.Color(it.color),
+    emissiveIntensity: 0.15 + 0.12 * it.g, transparent: it.b === 2, opacity: it.b === 2 ? 0.78 : 1 });
+  const size = 0.8 + 0.18 * it.t;          // Común 0,8 → Mítico 1,5
   const wings = [];
   for (const s of [1, -1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * 4, 26, -CONFIG.PR * 0.7);
-    const w = new THREE.Mesh(geo, m); w.scale.set(s * (back === 'dragon' ? 1.15 : 1), 1, 1); pivot.add(w);
+    const w = new THREE.Mesh(geo, m); w.scale.set(s * size, size, 1); pivot.add(w);
     g.add(pivot); wings.push(pivot);
   }
   return wings;

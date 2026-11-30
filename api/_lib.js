@@ -53,6 +53,7 @@ export async function ensureSchema() {
         created_at timestamptz not null default now()
       )`;
       await sql`create index if not exists empujon_items_player on empujon_items (player_id)`;
+      await sql`alter table empujon_players add column if not exists starter_wings boolean not null default false`;
     })();
   }
   try { await ready; } catch (e) { ready = null; throw e; }

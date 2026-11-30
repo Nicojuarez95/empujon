@@ -45,7 +45,7 @@ const Sim = {
 
   // Estadísticas finales = clase × objetos equipados × potenciadores
   mass(p)  { return CLASSES[p.cls].mass * p.gs.mass * (p.buff[3] > 0 ? 3 : 1); },
-  accel(p) { return CLASSES[p.cls].acc * p.gs.speed * (p.buff[0] > 0 ? 1.45 : 1) * (p.fly > 0 ? (p.eq.back.flySpeed || 1.15) : 1); },
+  accel(p) { return CLASSES[p.cls].acc * p.gs.speed * (p.buff[0] > 0 ? 1.45 : 1) * (p.fly > 0 ? p.gs.flySpeed : 1); },
   knock(p) { return p.gs.knock * (p.buff[1] > 0 ? 1.6 : 1); },
   cdr(p)   { return p.gs.cdr; },
 
@@ -166,8 +166,8 @@ const Sim = {
         }
         if ((i.sk || 0) !== (p.last.sk || 0) && p.kcd <= 0) this.skill(p);
         if ((i.sq || 0) !== (p.last.sq || 0) && p.qcd <= 0) this.quake(p, ps);
-        if ((i.fl || 0) !== (p.last.fl || 0) && p.fcd <= 0 && p.eq.back.fly && p.fly <= 0) {
-          p.fly = p.eq.back.fly; p.fcd = CONFIG.FLY_CD * cdr; this.addFx(9, p.x, p.y);
+        if ((i.fl || 0) !== (p.last.fl || 0) && p.fcd <= 0 && p.gs.fly > 0 && p.fly <= 0) {
+          p.fly = p.gs.fly; p.fcd = CONFIG.FLY_CD * cdr; this.addFx(9, p.x, p.y);
         }
       }
       p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0 };
@@ -249,8 +249,9 @@ const Sim = {
   broadcast(ps) {
     const g = this.game, pct = (v, max) => max > 0 ? Math.round(v / max * 100) : 0;
     const meta = { st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
-                   p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, p.eq.back.id, p.eq.hat.id,
-                                   ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].t, p.gear[s].p] : [-1, 0])]) };
+                   p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, 0, p.eq.hat.id,
+                                   // equipo visible para todos: [modelo, tier, +nivel] de cada ranura (tier -1 = nada)
+                                   ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].b, p.gear[s].t, p.gear[s].p] : [0, -1, 0])]) };
     const metaStr = JSON.stringify(meta);
     const q = {
       r: Math.round(g.r),

@@ -44,7 +44,7 @@ button.invbtn { margin:8px 0 2px; }
 .inv-head { display:flex; align-items:center; gap:10px; }
 .inv-head h2 { margin:0; color:var(--accent); font-size:22px; flex:1; }
 .inv-head b { color:#ffd43b; }
-.inv-eq { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:12px 0; }
+.inv-eq { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:12px 0; }
 .eqslot { display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--muted); }
 .inv-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(58px,1fr)); gap:8px; }
 .it { --tc:#c9c9c9; position:relative; width:100%; aspect-ratio:1; margin:0; padding:0; border-radius:12px; background:#0f0a14;

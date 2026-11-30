@@ -15,11 +15,22 @@ const Inventory = {
     this.items = (d && d.items || []).map(x => ({ ...ItemsCore.clean(x), id: x.id, e: !!x.e })).filter(x => x.s);
     this.gold = d && d.gold || 0;
     this.nextId = Math.max(1, ...this.items.map(x => x.id + 1));
+    // Regalo único para quien ya tenía nivel 3+ cuando las alas eran por nivel
+    if (!(d && d.starter) && Profile.level >= 3 && !this.items.some(x => x.s === 'wings')) {
+      this.items.push({ s: 'wings', b: 0, t: 0, p: 0, id: this.nextId++, e: true });
+      this.starterToast();
+    }
+    this.starter = true; this.saveLocal();
     this.refresh();
+  },
+  starterToast() { setTimeout(() => UI.toast('🪽 ¡Regalo! Alas de ángel Comunes (ahora las alas son objetos con tier y mejora)', 'level'), 800); },
+  async checkStarter() {
+    if (!this.remote || Profile.level < 3 || this.items.some(x => x.s === 'wings')) return;
+    try { const d = await Account.api('items', { action: 'starter' }); if (d.item) this.starterToast(); this.fromServer(d.items, d.gold); } catch (_) {}
   },
   saveLocal() {
     if (this.remote) return;
-    try { localStorage.setItem('emp-inv', JSON.stringify({ items: this.items, gold: this.gold })); } catch (_) {}
+    try { localStorage.setItem('emp-inv', JSON.stringify({ items: this.items, gold: this.gold, starter: this.starter })); } catch (_) {}
   },
   fromServer(items, gold) {
     if (items) this.items = items;
@@ -104,6 +115,7 @@ const Inventory = {
   close() { $('inv').hidden = true; },
   refresh() {
     $('btnInv').textContent = `🎒 Inventario (${this.items.length}) · 🪙 ${this.gold}`;
+    $('flyBtn').style.display = this.gear().wings ? '' : 'none';
     if (!$('inv').hidden) this.render();
   },
   msg(t, good) { const m = $('invMsg'); m.textContent = t; m.className = good ? 'good' : ''; },

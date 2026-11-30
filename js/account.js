@@ -33,6 +33,7 @@ const Account = {
     this.user = profile;
     Profile.useAccount(profile);
     Inventory.fromServer(items || [], profile.gold || 0);
+    Inventory.checkStarter();
     UI.refreshMenu();
   },
 

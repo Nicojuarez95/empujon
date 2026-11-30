@@ -62,7 +62,8 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
 
 ## Cómo agregar cosas
 
-- **Un objeto con estadísticas (arma, armadura, botas, anillo):** sumá una base en `SLOTS` de `js/items.js`.
+- **Un objeto con estadísticas (arma, armadura, botas, anillo, alas):** sumá una base en `SLOTS` de `js/items.js`
+  y su modelo 3D en `render3d.js` (`addWeapon`, `addArmor`, `addBoots`, `addRing`, `addWings`).
   Tiers, probabilidades de botín y de mejora también están ahí.
 - **Un cosmético (alas, sombrero):** sumalo a `ITEMS` en `config.js` (con `lv` = nivel de desbloqueo).
   Si cambia estadísticas, usá los campos que ya existen (`speed`, `mass`, `cdr`, `knock`, `fly`)
