@@ -2,15 +2,24 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#120a14">
 <title>Empujón</title>
-<link rel="stylesheet" href="css/style.css?v=7">
+<meta name="description" content="Tirá a tus amigos a la lava. Multijugador 3D hasta 8 jugadores.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Empujón">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <div id="menu">
   <h1>EMPUJÓN</h1>
   <p>Tirá a tus amigos a la lava. ¡El último en pie gana!</p>
+  <button id="btnInstall" class="install" hidden>📲 Instalar en el celu</button>
   <div id="acct">
     <div id="acctOut">
       <div class="acctTitle">☁️ Creá una cuenta para guardar tu nivel en la nube y salir en el ranking</div>
@@ -62,6 +71,14 @@
     <div id="board"></div><canvas id="mini" width="220" height="220"></canvas>
   </div>
 </div>
+<div id="installHelp" hidden>
+  <div class="ibox-card">
+    <h2>📲 Instalar Empujón</h2>
+    <ol id="installSteps"></ol>
+    <p class="inote">Se abre a pantalla completa, como una app, y se actualiza sola.</p>
+    <button id="installClose">Entendido</button>
+  </div>
+</div>
 <div id="touch">
   <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div><div id="stickHint">Arrastrá para moverte</div></div>
   <div id="flyBtn" class="tbtn"><span class="ico">🪽</span>Volar</div>
@@ -72,16 +89,17 @@
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/config.js?v=7"></script>
-<script src="js/state.js?v=7"></script>
-<script src="js/profile.js?v=7"></script>
-<script src="js/net.js?v=7"></script>
-<script src="js/sim.js?v=7"></script>
-<script src="js/voice.js?v=7"></script>
-<script src="js/render3d.js?v=7"></script>
-<script src="js/music.js?v=7"></script>
-<script src="js/account.js?v=7"></script>
-<script src="js/ui.js?v=7"></script>
-<script src="js/main.js?v=7"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/state.js?v=8"></script>
+<script src="js/profile.js?v=8"></script>
+<script src="js/net.js?v=8"></script>
+<script src="js/sim.js?v=8"></script>
+<script src="js/voice.js?v=8"></script>
+<script src="js/render3d.js?v=8"></script>
+<script src="js/music.js?v=8"></script>
+<script src="js/account.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/install.js?v=8"></script>
+<script src="js/main.js?v=8"></script>
 </body>
 </html>

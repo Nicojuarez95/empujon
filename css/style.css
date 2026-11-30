@@ -11,6 +11,7 @@ input, button { font:inherit; padding:10px 14px; border-radius:10px; border:none
 input { background:#0f0a14; color:var(--text); border:1px solid #3b2d48; }
 button { background:var(--accent); color:#1a0d05; font-weight:700; cursor:pointer; }
 button:hover { filter:brightness(1.1); }
+button, .tbtn { -webkit-tap-highlight-color:transparent; }
 button:disabled { cursor:default; filter:none; opacity:.5; }
 .row { display:flex; gap:8px; } .row input { text-transform:uppercase; }
 .help { font-size:13px; color:var(--muted); margin-top:12px; }
@@ -34,6 +35,17 @@ button:disabled { cursor:default; filter:none; opacity:.5; }
 .eq { width:auto; margin:0; padding:6px 10px; font-size:13px; font-weight:600; background:#0f0a14; color:var(--text); border:2px solid #3b2d48; }
 .eq.sel { border-color:var(--accent); background:#2a1a12; }
 .eqdesc { display:block; color:#ffb08a; font-size:12px; margin-top:3px; min-height:1em; }
+
+/* ---------- Instalar ---------- */
+button.install { background:linear-gradient(90deg,#ffb02e,#ff7a3d); font-size:17px; margin:4px 0 10px; }
+button.install[hidden] { display:none; }
+#installHelp { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
+#installHelp[hidden] { display:none; }
+.ibox-card { background:var(--panel); border-radius:16px; padding:20px; width:min(380px,100%); text-align:left; }
+.ibox-card h2 { margin:0 0 10px; color:var(--accent); font-size:22px; }
+.ibox-card ol { padding-left:20px; margin:0; display:flex; flex-direction:column; gap:10px; line-height:1.35; }
+.ibox { display:inline-block; background:#3b2d48; border-radius:6px; padding:0 6px; }
+.inote { font-size:13px; margin:12px 0 6px; }
 
 /* ---------- Cuenta y ranking ---------- */
 #acct { background:#0f0a14; border:1px solid #3b2d48; border-radius:12px; padding:10px 12px; text-align:left; margin-bottom:10px; }
@@ -88,7 +100,9 @@ button.link { background:none; color:#ffb08a; width:auto; padding:4px 0; margin:
 /* ---------- Celular ---------- */
 body.touch.playing { overscroll-behavior:none; overflow:hidden; align-items:flex-start; }
 body.touch #hud button { padding:8px 10px; font-size:14px; }
-body.touch.playing #hud { position:fixed; top:0; left:0; right:0; margin:0; padding:8px 10px; background:rgba(18,10,20,.94); }
+body.touch.playing #hud { position:fixed; top:0; left:0; right:0; margin:0; padding:8px 10px; padding-top:calc(8px + env(safe-area-inset-top));
+  padding-left:calc(10px + env(safe-area-inset-left)); padding-right:calc(10px + env(safe-area-inset-right)); background:rgba(18,10,20,.94); }
+#dashBtn, #skillBtn, #quakeBtn, #flyBtn { margin-bottom:env(safe-area-inset-bottom); margin-right:env(safe-area-inset-right); }
 body.touch #view { position:fixed; left:0; right:0; bottom:0; top:60px; aspect-ratio:auto; border-radius:0; }
 #touch { display:none; position:fixed; left:0; right:0; top:60px; bottom:0; touch-action:none; user-select:none; -webkit-user-select:none; z-index:5; }
 body.touch.playing #touch { display:block; }
