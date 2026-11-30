@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#120a14">
+<title>Empujón</title>
+<link rel="stylesheet" href="css/style.css?v=4">
+</head>
+<body>
+<div id="menu">
+  <h1>EMPUJÓN</h1>
+  <p>Tirá a tus amigos a la lava. ¡El último en pie gana!</p>
+  <div id="lvbox"><b id="lvText">⭐ Nivel 1</b><div class="bar"><i id="lvBar"></i></div><small id="lvNext"></small></div>
+  <input id="name" maxlength="12" placeholder="Tu nombre">
+  <div class="label">Elegí tu clase (todas tienen 💨 Embestir + 💥 Sísmico + una habilidad propia)</div>
+  <div id="classes"></div>
+  <div class="label">Equipo (se desbloquea subiendo de nivel)</div>
+  <div id="equip"></div>
+  <button id="btnHost" style="margin-top:10px">Crear sala</button>
+  <div class="row">
+    <input id="code" maxlength="4" placeholder="CÓDIGO">
+    <button id="btnJoin" style="width:auto">Unirse</button>
+  </div>
+  <p id="status"></p>
+  <div class="help">Hasta 8 jugadores · Celular: joystick a la izquierda, botones a la derecha<br>
+    Compu: WASD/flechas · ESPACIO embestir · Q sísmico · E habilidad · F volar · 1-8 emoticones</div>
+</div>
+
+<div id="game" hidden>
+  <div id="hud">
+    <span><span id="roomInfo"></span><span id="lvChip"></span></span>
+    <span class="btns">
+      <button id="btnCopy">Invitar</button>
+      <button id="btnEmo" class="off">😀</button>
+      <button id="btnVoice" class="off">🎤 Voz</button>
+      <button id="btnStart" hidden>Empezar</button>
+    </span>
+    <div id="emoBar" hidden></div>
+  </div>
+  <div id="view">
+    <div id="msg"></div><div id="feed"></div><div id="toasts"></div>
+    <div id="board"></div><canvas id="mini" width="220" height="220"></canvas>
+  </div>
+</div>
+<div id="touch">
+  <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div><div id="stickHint">Arrastrá para moverte</div></div>
+  <div id="flyBtn" class="tbtn"><span class="ico">🪽</span>Volar</div>
+  <div id="quakeBtn" class="tbtn"><span class="ico">💥</span>Sísmico</div>
+  <div id="skillBtn" class="tbtn"><span class="ico"></span><span class="nm"></span></div>
+  <div id="dashBtn" class="tbtn"><span class="ico">💨</span>EMBESTIR</div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/state.js?v=4"></script>
+<script src="js/profile.js?v=4"></script>
+<script src="js/net.js?v=4"></script>
+<script src="js/sim.js?v=4"></script>
+<script src="js/voice.js?v=4"></script>
+<script src="js/render3d.js?v=4"></script>
+<script src="js/ui.js?v=4"></script>
+<script src="js/main.js?v=4"></script>
+</body>
+</html>

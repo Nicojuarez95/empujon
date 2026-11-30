@@ -1,0 +1,235 @@
+// =====================================================================
+//  INTERFAZ: menú (clase, nivel, equipo), botones, controles, avisos.
+// =====================================================================
+
+const UI = {
+  init() {
+    // Clases
+    CLASSES.forEach((c, i) => {
+      const b = document.createElement('button'); b.className = 'cls'; b.dataset.c = i;
+      b.innerHTML = `<span class="ico">${c.e}</span><b>${c.n}</b><small class="sks">💨 Embestir · 💥 Sísmico · ${c.ski} ${c.sk}</small><small>${c.desc}</small>`;
+      b.onclick = () => { Profile.data.cls = i; Profile.save(); this.refreshMenu(); };
+      $('classes').append(b);
+    });
+    $('name').value = Profile.data.name;
+    $('name').addEventListener('input', () => { Profile.data.name = $('name').value.trim().slice(0, 12); });
+    this.refreshMenu();
+
+    // Botones
+    $('btnHost').onclick = () => Net.host();
+    $('btnJoin').onclick = () => this.tryJoin();
+    $('code').addEventListener('keydown', e => { if (e.key === 'Enter') this.tryJoin(); });
+    $('btnStart').onclick = () => { Sim.startRound(); $('btnStart').blur(); };
+    $('btnVoice').onclick = () => { Voice.toggle(); $('btnVoice').blur(); };
+    $('btnCopy').onclick = () => this.invite();
+    EMOTES.forEach((em, i) => {
+      const b = document.createElement('button'); b.textContent = em;
+      b.onclick = () => { Net.sendCtl({ t: 'e', e: i }); this.toggleEmotes(false); };
+      $('emoBar').append(b);
+    });
+    $('btnEmo').onclick = () => this.toggleEmotes($('emoBar').hidden);
+    const sala = new URLSearchParams(location.search).get('sala');
+    if (sala) { $('code').value = sala.toUpperCase(); this.status('Elegí tu clase y tocá "Unirse"'); }
+
+    this.initKeyboard();
+    this.initTouch();
+    addEventListener('resize', () => this.layout());
+    document.addEventListener('contextmenu', e => { if (document.body.classList.contains('playing')) e.preventDefault(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('playing')) this.keepAwake(); });
+  },
+
+  status(s) { $('status').textContent = s; },
+  tryJoin() {
+    const code = $('code').value.trim().toUpperCase();
+    if (code.length !== 4) return this.status('Escribí el código de 4 letras');
+    Net.join(code);
+  },
+
+  // ---------- Menú: nivel, clase y equipo ----------
+  refreshMenu() {
+    const lv = Profile.level, xp = Profile.data.xp;
+    $('lvText').textContent = `⭐ Nivel ${lv}`;
+    if (lv >= MAX_LEVEL) { $('lvBar').style.width = '100%'; $('lvNext').textContent = 'Nivel máximo'; }
+    else {
+      const a = xpForLevel(lv), b = xpForLevel(lv + 1);
+      $('lvBar').style.width = Math.round((xp - a) / (b - a) * 100) + '%';
+      $('lvNext').textContent = `${xp - a} / ${b - a} XP para nivel ${lv + 1}`;
+    }
+    document.querySelectorAll('.cls').forEach(b => b.classList.toggle('sel', +b.dataset.c === Profile.data.cls));
+    const C = CLASSES[Profile.data.cls];
+    $('skillBtn').querySelector('.ico').textContent = C.ski;
+    $('skillBtn').querySelector('.nm').textContent = C.sk;
+
+    const box = $('equip'); box.textContent = '';
+    for (const slot in ITEMS) {
+      const row = document.createElement('div'); row.className = 'eqrow';
+      const lab = document.createElement('div'); lab.className = 'eqlab'; lab.textContent = SLOT_NAMES[slot];
+      const chips = document.createElement('div'); chips.className = 'eqchips';
+      const cur = Profile.item(slot);
+      for (const it of ITEMS[slot]) {
+        const b = document.createElement('button'); b.className = 'eq';
+        const locked = it.lv > lv;
+        b.classList.toggle('sel', it.id === cur.id); b.disabled = locked;
+        b.textContent = locked ? `🔒 ${it.e} Nv${it.lv}` : `${it.e} ${it.n}`;
+        b.title = it.desc || '';
+        b.onclick = () => { Profile.data.eq[slot] = it.id; Profile.save(); this.refreshMenu(); };
+        chips.append(b);
+      }
+      const desc = document.createElement('small'); desc.className = 'eqdesc'; desc.textContent = cur.desc || '';
+      row.append(lab, chips, desc); box.append(row);
+    }
+    const hasWings = !!Profile.item('back').fly;
+    $('flyBtn').style.display = hasWings ? '' : 'none';
+    $('lvChip').textContent = `⭐ Nv ${lv}`;
+  },
+
+  // ---------- Experiencia ----------
+  xpBuf: 0, xpTimer: null,
+  gainXp(n, why) {
+    const up = Profile.addXp(n);
+    if (why === 'ko') this.toast(`💥 ¡KO! +${n} XP`, 'big');
+    else if (why === 'win') this.toast(`🏆 ¡Ganaste! +${n} XP`, 'big');
+    else {
+      this.xpBuf += n;
+      if (!this.xpTimer) this.xpTimer = setTimeout(() => { this.toast(`+${this.xpBuf} XP`); this.xpBuf = 0; this.xpTimer = null; }, 1200);
+    }
+    if (up) {
+      const un = Profile.unlockedAt(up).map(i => i.e + ' ' + i.n).join(', ');
+      this.toast(`⭐ ¡Subiste a nivel ${up}!` + (un ? ` Desbloqueaste: ${un} (equipalo en el menú)` : ''), 'level');
+      Net.sendCtl({ t: 'lv', lv: up });
+    }
+    this.refreshMenu();
+  },
+  toast(text, kind = '') {
+    const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;
+    $('toasts').append(t);
+    setTimeout(() => t.remove(), kind === 'level' ? 4500 : 2200);
+  },
+
+  // ---------- Partida ----------
+  enterGame() {
+    $('menu').hidden = true; $('game').hidden = false;
+    $('roomInfo').innerHTML = 'Sala: <b>' + S.roomCode + '</b>';
+    $('btnStart').hidden = !S.isHost;
+    document.body.classList.add('playing');
+    this.keepAwake(); this.layout();
+    requestAnimationFrame(t => this.loop(t));
+  },
+  layout() {
+    const top = ($('hud').getBoundingClientRect().bottom + 4) + 'px';
+    $('touch').style.top = top;
+    if (document.body.classList.contains('touch')) $('view').style.top = top;
+  },
+  frameN: 0,
+  loop(t) {
+    requestAnimationFrame(t2 => this.loop(t2));
+    const now = performance.now();
+    const { me, follow } = Render.frame(now);
+    const v = S.view;
+    $('msg').textContent = v.m || (v.st === 'play' && me && !me.a && follow ? '💀 Te caíste · mirando a ' + follow.n : '');
+    if (me) {
+      setCd($('dashBtn'), me.d, 'rgba(255,122,61,.92)');
+      setCd($('skillBtn'), me.k, '#5b3fd1');
+      setCd($('quakeBtn'), me.qk, '#c0392b');
+      setCd($('flyBtn'), me.fk, '#2a9d8f');
+    }
+    if (++this.frameN % 6 === 0) this.drawMini();
+    if (this.frameN % 15 === 0) { this.updateBoard(); this.updateFeed(); }
+  },
+  updateBoard() {
+    const b = $('board'); b.textContent = '';
+    for (const p of [...S.view.p].sort((a, c) => c.s - a.s)) {
+      const chip = document.createElement('div'); chip.className = 'chip';
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.c;
+      const cl = CLASSES[p.cl] ? CLASSES[p.cl].e + ' ' : '';
+      chip.append(dot, document.createTextNode(cl + p.n + ' · ' + p.s + (p.a ? '' : ' 💀')));
+      b.append(chip);
+    }
+  },
+  updateFeed() {
+    const f = $('feed'); const txt = S.view.f.join('\n');
+    if (f.dataset.t !== txt) { f.dataset.t = txt; f.textContent = ''; for (const line of S.view.f) { const d = document.createElement('div'); d.textContent = line; f.append(d); } }
+  },
+  drawMini() {
+    const mini = $('mini'), g = mini.getContext('2d'), Sz = mini.width, c = Sz / 2, k = (Sz / 2 - 6) / CONFIG.MAXR;
+    g.clearRect(0, 0, Sz, Sz);
+    g.beginPath(); g.arc(c, c, Sz / 2 - 2, 0, 7); g.fillStyle = 'rgba(180,50,0,.75)'; g.fill();
+    g.beginPath(); g.arc(c, c, S.view.r * k, 0, 7); g.fillStyle = 'rgba(75,69,98,.95)'; g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#ffd27a'; g.stroke();
+    for (const u of S.view.u) { g.fillStyle = POWERUPS[u[2]].color; g.fillRect(c + u[0] * k - 3, c + u[1] * k - 3, 6, 6); }
+    for (const p of S.view.p) {
+      if (!p.a) continue;
+      g.beginPath(); g.arc(c + p.x * k, c + p.y * k, p.i === S.myId ? 9 : 7, 0, 7);
+      g.fillStyle = p.c; g.fill();
+      if (p.i === S.myId) { g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+    }
+  },
+  toggleEmotes(show) {
+    $('emoBar').hidden = !show; $('btnEmo').classList.toggle('off', !show); $('btnEmo').blur(); this.layout();
+  },
+  voiceButton(muted) {
+    $('btnVoice').textContent = muted ? '🔇 Mute' : '🎙️ Voz ON';
+    $('btnVoice').classList.toggle('off', muted);
+  },
+  invite() {
+    $('btnCopy').blur();
+    const link = location.origin + location.pathname + '?sala=' + S.roomCode;
+    if (!location.protocol.startsWith('http')) return alert('Código de sala: ' + S.roomCode);
+    if (navigator.share) { navigator.share({ title: 'Empujón', text: '¡Entrá a mi sala de Empujón!', url: link }).catch(() => {}); return; }
+    navigator.clipboard.writeText(link).then(() => { $('btnCopy').textContent = '¡Copiado!'; setTimeout(() => $('btnCopy').textContent = 'Invitar', 1500); });
+  },
+  keepAwake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); },
+
+  // ---------- Teclado ----------
+  initKeyboard() {
+    const K = S.keys;
+    const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+    const PRESS = { Space: 'dash', KeyE: 'sk', KeyK: 'sk', KeyQ: 'sq', KeyL: 'sq', KeyF: 'fl', ShiftLeft: 'fl' };
+    addEventListener('keydown', e => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      if (PRESS[e.code]) { e.preventDefault(); if (!e.repeat) { K[PRESS[e.code]]++; Net.sendInput(); } return; }
+      if (/^Digit[1-8]$/.test(e.code) && !e.repeat) { Net.sendCtl({ t: 'e', e: +e.code.slice(5) - 1 }); return; }
+      const k = MAP[e.code];
+      if (k) { e.preventDefault(); if (!K[k]) { K[k] = 1; Net.sendInput(); } }
+    });
+    addEventListener('keyup', e => { const k = MAP[e.code]; if (k) { K[k] = 0; Net.sendInput(); } });
+    addEventListener('blur', () => { K.up = K.down = K.left = K.right = 0; Net.sendInput(); });
+  },
+
+  // ---------- Pantalla táctil ----------
+  initTouch() {
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
+    const K = S.keys, stick = { id: null, ox: 0, oy: 0 };
+    const zone = $('stickZone'), base = $('stickBase'), knob = $('stickKnob');
+    const move = e => {
+      let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy), max = 50;
+      if (d > max) { dx *= max / d; dy *= max / d; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      let jx = +(dx / max).toFixed(2), jy = +(dy / max).toFixed(2);
+      if (d < 8) jx = jy = 0;
+      if (Math.abs(jx - K.jx) + Math.abs(jy - K.jy) > 0.06 || (!jx && !jy && (K.jx || K.jy))) { K.jx = jx; K.jy = jy; Net.sendInput(); }
+    };
+    zone.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (stick.id !== null) return;
+      stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY;
+      try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+      const r = zone.getBoundingClientRect();
+      base.style.left = (e.clientX - r.left) + 'px'; base.style.top = (e.clientY - r.top) + 'px';
+      base.style.display = 'block'; $('stickHint').style.display = 'none'; move(e);
+    });
+    zone.addEventListener('pointermove', e => { if (e.pointerId === stick.id) move(e); });
+    const end = e => { if (e.pointerId !== stick.id) return; stick.id = null; base.style.display = 'none'; K.jx = K.jy = 0; Net.sendInput(); };
+    zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+    const tap = (el, key) => el.addEventListener('pointerdown', e => {
+      e.preventDefault(); K[key]++; Net.sendInput();
+      el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120);
+      if (navigator.vibrate) navigator.vibrate(30);
+    });
+    tap($('dashBtn'), 'dash'); tap($('skillBtn'), 'sk'); tap($('quakeBtn'), 'sq'); tap($('flyBtn'), 'fl');
+  },
+};
+
+function setCd(el, frac, color) {
+  const pct = Math.round((1 - frac) * 100);
+  el.style.background = frac > 0 ? `conic-gradient(${color} ${pct}%, rgba(40,30,55,.9) ${pct}%)` : color;
+}
