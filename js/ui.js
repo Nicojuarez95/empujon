@@ -39,6 +39,9 @@ const UI = {
     $('accPass').addEventListener('keydown', e => { if (e.key === 'Enter') this.doAuth('login'); });
     $('btnLogout').onclick = () => Account.logout();
     $('btnRank').onclick = () => this.showRanking();
+    $('panelClose').onclick = () => { if (Trade.with) Trade.cancel(); else Panel.close(); };
+    $('npcBtn').onclick = () => { Town.talk(); $('npcBtn').blur(); };
+    $('pTrade').onclick = () => { this.pause(false); Trade.pick(); };
     $('btnMusicMenu').onclick = $('pMusic').onclick = e => { Music.toggle(); this.musicButtons(); e.target.blur(); };
     $('pSfx').onclick = e => { Sfx.toggle(); this.musicButtons(); Sfx.play('pickup2'); e.target.blur(); };
     // Menú de pausa
@@ -81,7 +84,10 @@ const UI = {
     document.querySelectorAll('.cls').forEach(b => b.classList.toggle('sel', +b.dataset.c === Profile.data.cls));
     const C = CLASSES[Profile.data.cls];
     $('skillBtn').querySelector('.ico').textContent = C.ski;
-    $('skillBtn').querySelector('.nm').textContent = C.sk;
+    $('skillBtn').querySelector('.nm').textContent = C.sk + (lv >= CONFIG.SKILL2_LV ? ' II' : '');
+    $('ultBtn').querySelector('.ico').textContent = C.ulti;
+    $('ultBtn').querySelector('.nm').textContent = C.ult;
+    $('ultBtn').hidden = lv < CONFIG.ULT.lv;
 
     const box = $('equip'); box.textContent = '';
     for (const slot in ITEMS) {
@@ -116,10 +122,13 @@ const UI = {
   gainXp(n, why, extra = {}) {
     Account.record(n, why);
     Inventory.onXp(n, why, extra);
+    if (extra.mt) Quests.onKill(extra.mt);
     const up = Profile.addXp(n);
     if (why === 'ko') { this.toast(`💥 ¡KO! +${n} XP`, 'big'); Sfx.play('ko'); }
     else if (why === 'win') { this.toast(`🏆 ¡Ganaste! +${n} XP`, 'big'); Sfx.play('win'); }
     else if (why === 'boss') { this.toast(`👑 ¡Derrotaste a ${extra.mob}! +${n} XP`, 'big'); Sfx.play('win'); }
+    else if (why === 'dungeon') { this.toast(`🏆 ¡Completaste ${extra.dn}! +${n} XP`, 'level'); Sfx.play('win'); Quests.onDungeon(); }
+    else if (why === 'quest') { /* el aviso lo muestra Quests */ }
     else {
       this.xpBuf += n;
       if (!this.xpTimer) this.xpTimer = setTimeout(() => { this.toast(`+${this.xpBuf} XP`); this.xpBuf = 0; this.xpTimer = null; }, 1200);
@@ -220,6 +229,8 @@ const UI = {
     const adv = v.mode === 'adventure';
     if (adv) this.adventureHud(me);
     else { $('hpbar').hidden = true; }
+    $('potBtn').hidden = !adv; $('qtrack').hidden = !adv;
+    Town.update(me);
     Music.setMode(adv ? (me && v.mobs.some(m => m[4] > 0 && m[6] !== 3 && Math.hypot(m[2] - me.x, m[3] - me.y) < 500) ? 'battle' : 'menu')
                       : (v.st === 'play' || v.st === 'countdown' ? 'battle' : 'menu'));
     if (v.m !== this.lastMsg) {           // pitidos de la cuenta regresiva
@@ -234,6 +245,7 @@ const UI = {
       setCd($('skillBtn'), me.k, '#5b3fd1');
       setCd($('quakeBtn'), me.qk, '#c0392b');
       setCd($('flyBtn'), me.fk, '#2a9d8f');
+      setCd($('ultBtn'), me.uk, '#d4a017');
     }
     // Tus potenciadores activos: cartel con el tiempo y borde de la pantalla del color
     const parts = []; let glow = '';
@@ -266,20 +278,24 @@ const UI = {
     $('hpbar').hidden = false;
     $('hpfill').style.width = me.hpPct + '%';
     $('hptext').textContent = `❤️ ${me.hp} / ${me.maxHp}`;
-    const zi = WORLD.zoneIndex(me.x, me.y);
+    const inDg = WORLD.inDungeon(me.x), zi = inDg ? 99 : WORLD.zoneIndex(me.x, me.y);
     if (zi !== this.zoneNow) {
       this.zoneNow = zi;
-      const Z = WORLD.ZONES[zi], b = $('zoneban'), lv = me.lv || 1;
+      const D = inDg && S.view.dg ? DUNGEON.LIST[S.view.dg[0]] : null;
+      const Z = inDg ? { e: D ? D.e : '🗝️', n: D ? D.n : 'Mazmorra', lv: [D ? D.lv : 1, D ? D.bossLv : 1] } : WORLD.ZONES[zi], b = $('zoneban'), lv = me.lv || 1;
       b.innerHTML = '';
       b.append(`${Z.e} ${Z.n}`);
       const sm = document.createElement('small');
-      sm.textContent = Z.safe ? 'Zona segura · te curás rápido' : `Monstruos Nv ${Z.lv[0]}–${Z.lv[1]}` + (lv < Z.lv[0] - 1 ? ' · ⚠️ ¡Peligroso para tu nivel!' : '');
+      sm.textContent = inDg ? 'Limpiá cada sala para abrir la puerta · ¡cuidado con el vacío!'
+        : Z.safe ? 'Zona segura · te curás rápido' : `Monstruos Nv ${Z.lv[0]}–${Z.lv[1]}` + (lv < Z.lv[0] - 1 ? ' · ⚠️ ¡Peligroso para tu nivel!' : '');
       b.append(sm);
       b.hidden = true; void b.offsetWidth; b.hidden = false;
       clearTimeout(this.zoneT); this.zoneT = setTimeout(() => { b.hidden = true; }, 3300);
     }
   },
   drawMiniWorld(g, Sz) {
+    const me = S.view.p.find(p => p.i === S.myId);
+    if (me && WORLD.inDungeon(me.x)) return this.drawMiniDungeon(g, Sz);
     const c = Sz / 2, k = (Sz / 2 - 4) / WORLD.R;
     const cols = ['#8f8a94', '#3f8f3a', '#4a5a33', '#d9b46a', '#3a2a2a'];
     for (let i = WORLD.ZONES.length - 1; i >= 0; i--) { g.beginPath(); g.arc(c, c, WORLD.ZONES[i].r1 * k, 0, 7); g.fillStyle = cols[i]; g.fill(); }
@@ -290,6 +306,25 @@ const UI = {
       if (!p.a) continue;
       g.beginPath(); g.arc(c + p.x * k, c + p.y * k, p.i === S.myId ? 7 : 5, 0, 7); g.fillStyle = p.c; g.fill();
       if (p.i === S.myId) { g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+    }
+  },
+  // Minimapa de la mazmorra: las 3 salas en fila
+  drawMiniDungeon(g, Sz) {
+    const w = DUNGEON.GAP * 2 + DUNGEON.ROOM_R * 2 + 100, k = (Sz - 10) / w, ox = DUNGEON.room(0).x - DUNGEON.ROOM_R - 50, cy = Sz / 2;
+    const X = x => 5 + (x - ox) * k, Y = y => cy + (y - DUNGEON.O.y) * k, dg = S.view.dg || [0, 0, 0];
+    g.fillStyle = '#4a4058';
+    g.fillRect(X(DUNGEON.room(0).x), cy - DUNGEON.CORR * k, (DUNGEON.GAP * 2) * k, DUNGEON.CORR * 2 * k);
+    for (let r = 0; r < DUNGEON.ROOMS; r++) {
+      const c = DUNGEON.room(r); g.beginPath(); g.arc(X(c.x), cy, DUNGEON.ROOM_R * k, 0, 7);
+      g.fillStyle = r < dg[1] || dg[2] ? '#3f6b4a' : '#5a4a6a'; g.fill();
+      if (r === 2) { g.font = '16px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(dg[2] ? '🌀' : '💀', X(c.x), cy); }
+    }
+    g.fillStyle = '#ff3030';
+    for (const m of S.view.mobs) if (m[6] !== 3) g.fillRect(X(m[2]) - 2, Y(m[3]) - 2, 4, 4);
+    for (const p of S.view.p) {
+      if (!p.a || !WORLD.inDungeon(p.x)) continue;
+      g.beginPath(); g.arc(X(p.x), Y(p.y), p.i === S.myId ? 6 : 4, 0, 7); g.fillStyle = p.c; g.fill();
+      if (p.i === S.myId) { g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); }
     }
   },
   drawMini() {
@@ -327,11 +362,13 @@ const UI = {
   initKeyboard() {
     const K = S.keys;
     const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-    const PRESS = { Space: 'dash', KeyE: 'sk', KeyK: 'sk', KeyQ: 'sq', KeyL: 'sq', KeyF: 'fl', ShiftLeft: 'fl' };
+    const PRESS = { Space: 'dash', KeyE: 'sk', KeyK: 'sk', KeyQ: 'sq', KeyL: 'sq', KeyF: 'fl', ShiftLeft: 'fl', KeyR: 'ul' };
     addEventListener('keydown', e => {
       if (document.activeElement.tagName === 'INPUT') return;
       if (PRESS[e.code]) { e.preventDefault(); if (!e.repeat) { K[PRESS[e.code]]++; Net.sendInput(); } return; }
       if (/^Digit[1-8]$/.test(e.code) && !e.repeat) { Net.sendCtl({ t: 'e', e: +e.code.slice(5) - 1 }); return; }
+      if (e.code === 'KeyH' && !e.repeat) { Inventory.usePotion(); return; }
+      if (e.code === 'KeyT' && !e.repeat) { Town.talk(); return; }
       const k = MAP[e.code];
       if (k) { e.preventDefault(); if (!K[k]) { K[k] = 1; Net.sendInput(); } }
     });
@@ -368,7 +405,8 @@ const UI = {
       el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120);
       if (navigator.vibrate) navigator.vibrate(30);
     });
-    tap($('dashBtn'), 'dash'); tap($('skillBtn'), 'sk'); tap($('quakeBtn'), 'sq'); tap($('flyBtn'), 'fl');
+    tap($('dashBtn'), 'dash'); tap($('skillBtn'), 'sk'); tap($('quakeBtn'), 'sq'); tap($('flyBtn'), 'fl'); tap($('ultBtn'), 'ul');
+    $('potBtn').addEventListener('pointerdown', e => { e.preventDefault(); Inventory.usePotion(); });
   },
 };
 

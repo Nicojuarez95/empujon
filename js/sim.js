@@ -6,7 +6,7 @@
 const Sim = {
   players: {}, conns: {}, shots: [], pickups: [], pendingFx: [], tickCount: 0, lastMetaStr: '',
   game: { state: 'lobby', r: CONFIG.MAXR, timer: 0, t: 0, msg: 'Practicá: el anfitrión empieza', feed: [] },
-  spawnIn: 1, mode: 'arena',
+  spawnIn: 1, mode: 'arena', ults: [],
 
   count() { return Object.keys(this.players).length; },
 
@@ -24,7 +24,7 @@ const Sim = {
       id, name: String(info.n || 'Jugador').slice(0, 12), color, cls: (info.c >>> 0) % CLASSES.length, lv, eq,
       gear, gs: ItemsCore.gearStats(gear),
       x: 0, y: 0, vx: 0, vy: 0, fx: 0, fy: 1, alive: this.game.state === 'lobby', fall: 0, score: 0,
-      cd: 0, kcd: 0, qcd: 0, fcd: 0, fly: 0, buff: [0, 0, 0, 0], input: {}, last: {},
+      cd: 0, kcd: 0, qcd: 0, fcd: 0, ucd: 0, fly: 0, buff: [0, 0, 0, 0], input: {}, last: {},
       emo: -1, emoT: 0, voice: 0, hitBy: null, hitT: -99, aliveT: 0,
     };
   },
@@ -41,6 +41,11 @@ const Sim = {
     else if (d.t === 'v') p.voice = d.v ? 1 : 0;
     else if (d.t === 'lv') p.lv = Math.max(p.lv, Math.min(MAX_LEVEL, d.lv | 0));
     else if (d.t === 'gear') { p.gear = this.cleanGear(d.gear); p.gs = ItemsCore.gearStats(p.gear); }
+    else if (d.t === 'heal' && this.mode === 'adventure') PvE.heal(p);
+    else if (d.t === 'dungeon' && this.mode === 'adventure' && DUNGEON.LIST[d.d] &&
+             Math.hypot(p.x - WORLD.NPCS[2].x, p.y - WORLD.NPCS[2].y) < WORLD.NPC_RANGE + 40) PvE.enterDungeon(p, d.d | 0);
+    // Mensajes entre jugadores (comercio): el anfitrión solo los reenvía
+    else if (d.t === 'relay' && this.players[d.to]) Net.sendTo(d.to, { t: 'relay', from: id, name: p.name, m: d.m });
   },
 
   // Estadísticas finales = clase × objetos equipados × potenciadores
@@ -55,7 +60,7 @@ const Sim = {
       const a = i / ps.length * Math.PI * 2;
       p.x = Math.cos(a) * CONFIG.MAXR * 0.55; p.y = Math.sin(a) * CONFIG.MAXR * 0.55;
       p.fx = -Math.cos(a); p.fy = -Math.sin(a);
-      p.vx = p.vy = 0; p.alive = true; p.cd = p.kcd = p.qcd = p.fcd = p.fly = 0; p.fall = 0;
+      p.vx = p.vy = 0; p.alive = true; p.cd = p.kcd = p.qcd = p.fcd = p.fly = p.ucd = 0; p.fall = 0;
       p.buff = [0, 0, 0, 0]; p.hitBy = null; p.aliveT = 0;
     });
     this.shots = [];
@@ -63,7 +68,7 @@ const Sim = {
   startRound() {
     const g = this.game;
     if (g.state === 'countdown' || g.state === 'play') return;
-    g.r = CONFIG.MAXR; this.placePlayers(); this.pickups = []; this.spawnIn = 1.5;
+    g.r = CONFIG.MAXR; this.placePlayers(); this.pickups = []; this.spawnIn = 1.5; this.ults = [];
     g.state = 'countdown'; g.timer = 3; g.feed = [];
   },
   // El juego avanza según el tiempo real, aunque el celu vaya lento
@@ -82,10 +87,11 @@ const Sim = {
   // 7 disparo (extra = proyectil), 8 cayó a la lava, 9 empezó a volar
   addFx(ty, x, y, extra = 0) { const f = [ty, Math.round(x), Math.round(y), extra]; this.pendingFx.push(f); S.newFx.push(f); },
 
-  shoot(p, ty) {
-    const D = SHOTS[ty];
-    this.shots.push({ x: p.x + p.fx * 26, y: p.y + p.fy * 26, vx: p.fx * D.speed, vy: p.fy * D.speed,
-                      o: p.id, ty, life: D.life, k: this.knock(p) });
+  shoot(p, ty, off = 0, opt = {}) {
+    const D = SHOTS[ty], c = Math.cos(off), s = Math.sin(off);
+    const fx = p.fx * c - p.fy * s, fy = p.fx * s + p.fy * c;
+    this.shots.push({ x: p.x + fx * 26, y: p.y + fy * 26, vx: fx * D.speed, vy: fy * D.speed,
+                      o: p.id, ty, life: D.life, k: this.knock(p), pierce: !!opt.pierce, hits: [] });
     this.addFx(7, p.x, p.y, ty);
   },
   quake(p, ps) {               // 💥 Sísmico: lo tienen todas las clases
@@ -102,15 +108,51 @@ const Sim = {
     if (any) this.award(p.id, XP.hit);
     this.addFx(0, p.x, p.y);
   },
-  skill(p) {                   // habilidad propia de cada clase
+  skill(p) {                   // habilidad propia de cada clase (mejora en el nivel 10)
     p.kcd = CLASSES[p.cls].cd * this.cdr(p);
-    if (p.cls === 0) this.shoot(p, 2);
-    else if (p.cls === 1) this.shoot(p, 0);
+    const up = p.lv >= CONFIG.SKILL2_LV;
+    if (p.cls === 0) this.shoot(p, 2, 0, { pierce: up });
+    else if (p.cls === 1) { if (up) for (const a of [-0.26, 0, 0.26]) this.shoot(p, 0, a); else this.shoot(p, 0); }
     else if (p.cls === 2) {
       this.addFx(1, p.x, p.y); p.x += p.fx * 180; p.y += p.fy * 180; this.addFx(1, p.x, p.y);
-      if (this.mode === 'adventure') PvE.aoe(p, p.x, p.y, 70, DMG.shadow, 300);   // aparece golpeando
+      if (this.mode === 'adventure') PvE.aoe(p, p.x, p.y, up ? 110 : 70, DMG.shadow * (up ? 1.4 : 1), 300);   // aparece golpeando
+      else if (up) this.ultHit(p, p.x, p.y, 100, 0, 520);
     }
-    else this.shoot(p, 1);
+    else { if (up) for (const a of [-0.17, 0, 0.17]) this.shoot(p, 1, a); else this.shoot(p, 1); }
+  },
+  // ---------- Habilidad definitiva (nivel 5; mejora en el 15) ----------
+  ultCd(p) { return CONFIG.ULT.cd * (p.lv >= CONFIG.ULT.lv2 ? 0.7 : 1) * this.cdr(p); },
+  ultimate(p) {
+    const big = p.lv >= CONFIG.ULT.lv2 ? 1.25 : 1, ax = p.x + p.fx * 260, ay = p.y + p.fy * 260;
+    p.ucd = this.ultCd(p);
+    if (p.cls === 0) this.ults.push({ k: 'spin', o: p.id, t: 2.5, tick: 0, r: 115 * big });
+    else if (p.cls === 1) { this.ults.push({ k: 'meteor', o: p.id, x: ax, y: ay, t: 0.9, r: 140 * big }); this.addFx(10, ax, ay, Math.round(140 * big)); }
+    else if (p.cls === 2) { p.buff[0] = Math.max(p.buff[0], 4 * big); p.buff[1] = Math.max(p.buff[1], 4 * big); p.cd = 0; }
+    else this.ults.push({ k: 'rain', o: p.id, x: ax, y: ay, t: 1.8, tick: 0, r: 150 * big });
+    this.addFx(14, p.x, p.y, p.cls);
+  },
+  updateUlts(dt) {
+    for (const u of this.ults) {
+      const p = this.players[u.o]; u.t -= dt;
+      if (!p || !p.alive) { u.t = 0; continue; }
+      if (u.k === 'spin') {
+        u.tick -= dt;
+        if (u.tick <= 0) { u.tick = 0.25; this.ultHit(p, p.x, p.y, u.r, 0.5, 420); this.addFx(15, p.x, p.y, Math.round(u.r)); }
+      } else if (u.k === 'rain') {
+        u.tick -= dt;
+        if (u.tick <= 0) { u.tick = 0.3; this.ultHit(p, u.x, u.y, u.r, 0.7, 260); this.addFx(16, u.x, u.y, Math.round(u.r)); }
+      } else if (u.k === 'meteor' && u.t <= 0) { this.ultHit(p, u.x, u.y, u.r, 3, 1100); this.addFx(17, u.x, u.y, Math.round(u.r)); }
+    }
+    this.ults = this.ults.filter(u => u.t > 0);
+  },
+  // Golpe en área: en la Aventura daña monstruos; en la Arena empuja jugadores
+  ultHit(p, x, y, r, mult, push) {
+    if (this.mode === 'adventure') { if (mult) PvE.aoe(p, x, y, r, mult, push); return; }
+    for (const q of Object.values(this.players)) {
+      if (q === p || !q.alive || q.fly > 0) continue;
+      const dx = q.x - x, dy = q.y - y, d = Math.hypot(dx, dy) || 1;
+      if (d < r + CONFIG.PR) { const f = push * this.knock(p) / this.mass(q); q.vx += dx / d * f; q.vy += dy / d * f; this.hit(q, p.id); }
+    }
   },
   spawnPickup() {
     const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * this.game.r * 0.85;
@@ -141,11 +183,13 @@ const Sim = {
       }
       if ((i.sk || 0) !== (p.last.sk || 0) && p.kcd <= 0) this.skill(p);
       if ((i.sq || 0) !== (p.last.sq || 0) && p.qcd <= 0) this.quake(p, ps);
+      if ((i.ul || 0) !== (p.last.ul || 0) && p.ucd <= 0 && p.lv >= CONFIG.ULT.lv) this.ultimate(p);
       if ((i.fl || 0) !== (p.last.fl || 0) && p.fcd <= 0 && p.gs.fly > 0 && p.fly <= 0) {
         p.fly = p.gs.fly; p.fcd = CONFIG.FLY_CD * cdr; this.addFx(9, p.x, p.y);
       }
     }
-    p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0 };
+    p.last = { dash: i.dash || 0, sk: i.sk || 0, sq: i.sq || 0, fl: i.fl || 0, ul: i.ul || 0 };
+    p.ucd = Math.max(0, p.ucd - dt);
     p.cd = Math.max(0, p.cd - dt); p.kcd = Math.max(0, p.kcd - dt); p.qcd = Math.max(0, p.qcd - dt);
     p.fcd = Math.max(0, p.fcd - dt); p.fly = Math.max(0, p.fly - dt);
     const f = Math.pow(CONFIG.FRICTION, dt); p.vx *= f; p.vy *= f;
@@ -158,11 +202,12 @@ const Sim = {
     for (const s of this.shots) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       for (const q of ps) {
-        if (q.id === s.o || !q.alive || q.fly > 0) continue;
-        if (Math.hypot(q.x - s.x, q.y - s.y) < CONFIG.PR + SHOTS[s.ty].rad) {
+        if (q.id === s.o || !q.alive || q.fly > 0 || s.hits.includes(q.id)) continue;
+        if (Math.hypot(q.x - s.x, q.y - s.y) < CONFIG.PR + SHOTS[s.ty].rad * (s.pierce ? 1.3 : 1)) {
           const sp = Math.hypot(s.vx, s.vy) || 1, k = SHOTS[s.ty].knock * s.k / this.mass(q);
-          q.vx += s.vx / sp * k; q.vy += s.vy / sp * k; s.life = 0;
-          this.hit(q, s.o); this.award(s.o, XP.hit); this.addFx(2, s.x, s.y); break;
+          q.vx += s.vx / sp * k; q.vy += s.vy / sp * k; s.hits.push(q.id);
+          if (!s.pierce) s.life = 0;
+          this.hit(q, s.o); this.award(s.o, XP.hit); this.addFx(2, s.x, s.y); if (!s.pierce) break;
         }
       }
     }
@@ -237,8 +282,9 @@ const Sim = {
       }
     }
 
-    // --- Proyectiles ---
+    // --- Proyectiles y definitivas ---
     this.updateShots(ps, dt);
+    this.updateUlts(dt);
 
     // --- Choques entre jugadores ---
     this.collidePlayers(ps, true);
@@ -271,7 +317,8 @@ const Sim = {
   broadcast(ps) {
     const g = this.game, pct = (v, max) => max > 0 ? Math.round(v / max * 100) : 0;
     const adv = this.mode === 'adventure';
-    const meta = { mode: this.mode, st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
+    const dg = adv && PvE.dg ? [PvE.dg.i, PvE.dg.cleared, PvE.dg.done ? 1 : 0] : null;
+    const meta = { mode: this.mode, dg, st: g.state, m: g.msg, f: g.feed.map(f => f.txt),
                    p: ps.map(p => [p.id, p.name, p.color, p.score, p.cls, p.emo, p.voice, p.lv, 0, p.eq.hat.id,
                                    // equipo visible para todos: [modelo, tier, +nivel] de cada ranura (tier -1 = nada)
                                    ItemsCore.SLOT_IDS.flatMap(s => p.gear[s] ? [p.gear[s].b, p.gear[s].t, p.gear[s].p] : [0, -1, 0])]) };
@@ -285,7 +332,8 @@ const Sim = {
                 pct(p.cd, CONFIG.DASH.cd * cdr), pct(p.kcd, CLASSES[p.cls].cd * cdr), pct(p.qcd, CONFIG.QUAKE.cd * cdr),
                 Math.round(Math.atan2(p.fx, p.fy) * 100), p.fly > 0 ? 1 : 0, bm, pct(p.fcd, CONFIG.FLY_CD * cdr),
                 Math.ceil(p.buff[0]), Math.ceil(p.buff[1]), Math.ceil(p.buff[3]),
-                p.maxHp ? Math.max(0, Math.round(p.hp / p.maxHp * 100)) : 100, Math.ceil(p.respawn || 0), Math.round(p.hp || 0), p.maxHp || 0];
+                p.maxHp ? Math.max(0, Math.round(p.hp / p.maxHp * 100)) : 100, Math.ceil(p.respawn || 0), Math.round(p.hp || 0), p.maxHp || 0,
+                pct(p.ucd, this.ultCd(p))];
       }),
       s: this.shots.map(s => [Math.round(s.x), Math.round(s.y), s.ty, Math.round(s.vx), Math.round(s.vy)]),
       u: this.pickups.map(u => [Math.round(u.x), Math.round(u.y), u.ty]),

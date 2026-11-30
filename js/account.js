@@ -32,8 +32,9 @@ const Account = {
   apply(profile, items) {
     this.user = profile;
     Profile.useAccount(profile);
-    Inventory.fromServer(items || [], profile.gold || 0);
+    Inventory.fromServer(items || [], profile.gold || 0, profile.potions || 0);
     Inventory.checkStarter();
+    Quests.load();
     UI.refreshMenu();
   },
 
@@ -51,7 +52,7 @@ const Account = {
     this.flush();
     this.token = null; this.user = null;
     try { localStorage.removeItem('emp-token'); } catch (_) {}
-    Profile.useLocal(); Inventory.loadLocal(); UI.refreshMenu();
+    Profile.useLocal(); Inventory.loadLocal(); Quests.load(); UI.refreshMenu();
   },
 
   // Lo ganado en la partida se junta y se guarda cada pocos segundos

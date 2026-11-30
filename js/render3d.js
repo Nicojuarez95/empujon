@@ -280,6 +280,30 @@ const Render = {
       const r = flat(add(new THREE.RingGeometry(0.8, 1, 40))); r.material.color.set('#ffffff'); r.position.set(x, 2, y);
       parts = [m, r]; dur = 0.6;
       upd = u => { m.scale.setScalar(extra * (0.6 + 1.2 * u)); m.material.opacity = 0.7 * (1 - u); r.scale.setScalar(extra * (1 + 2 * u)); r.material.opacity = 1 - u; };
+    } else if (ty === 14 || ty === 18 || ty === 19) {   // lanzar definitiva / poción / puerta abierta: destello
+      const color = ty === 18 ? '#69db7c' : ty === 19 ? '#ff3050' : ['#c9ccd1', '#ff7a00', '#ffe14d', '#69db7c'][extra] || '#fff';
+      const m = add(new THREE.SphereGeometry(1, 16, 12)); m.material.color.set(color); m.position.set(x, 25, y);
+      const r = flat(add(new THREE.RingGeometry(0.85, 1, 40))); r.material.color.set(color); r.position.set(x, 2, y);
+      parts = [m, r]; dur = 0.6;
+      upd = u => { m.scale.setScalar(20 + 30 * u); m.material.opacity = 0.6 * (1 - u); r.scale.setScalar(20 + 90 * u); r.material.opacity = 1 - u; };
+    } else if (ty === 15) {       // torbellino: anillo que gira
+      const r = flat(add(new THREE.RingGeometry(0.75, 1, 40, 1, 0, Math.PI * 1.5))); r.material.color.set('#e8eef7'); r.position.set(x, 12, y);
+      parts = [r]; dur = 0.3; upd = u => { r.scale.setScalar(extra); r.rotation.z = u * 6; r.material.opacity = 0.8 * (1 - u); };
+    } else if (ty === 16) {       // lluvia de flechas: flechas que caen
+      const arrows = [];
+      for (let k = 0; k < 7; k++) {
+        const a = Math.random() * Math.PI * 2, d = Math.random() * extra;
+        const m = add(new THREE.CylinderGeometry(1.2, 1.2, 30, 5)); m.material.color.set('#f1e3c0');
+        m.position.set(x + Math.cos(a) * d, 200, y + Math.sin(a) * d); arrows.push(m);
+      }
+      const area = flat(add(new THREE.CircleGeometry(1, 40))); area.material.color.set('#69db7c'); area.position.set(x, 1.5, y); area.scale.setScalar(extra);
+      parts = [...arrows, area]; dur = 0.35;
+      upd = u => { for (const m of arrows) m.position.y = 200 - 200 * u; area.material.opacity = 0.25 * (1 - u); };
+    } else if (ty === 17) {       // meteoro: explosión enorme
+      const m = add(new THREE.SphereGeometry(1, 20, 14)); m.material.color.set('#ff7a00'); m.position.set(x, 10, y);
+      const r = flat(add(new THREE.RingGeometry(0.85, 1, 48))); r.material.color.set('#ffe14d'); r.position.set(x, 2, y);
+      parts = [m, r]; dur = 0.7;
+      upd = u => { m.scale.setScalar(extra * (0.3 + 0.9 * u)); m.material.opacity = 0.85 * (1 - u); r.scale.setScalar(extra * (0.5 + 1.2 * u)); r.material.opacity = 1 - u; };
     } else {                      // estela de velocidad
       const m = flat(add(new THREE.CircleGeometry(1, 20))); m.material.color.set('#ffe14d'); m.position.set(x, 1.5, y);
       parts = [m]; dur = 0.4; upd = u => { m.scale.setScalar(CONFIG.PR * (1 - u * 0.6)); m.material.opacity = 0.5 * (1 - u); };

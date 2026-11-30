@@ -12,6 +12,11 @@ export class HttpError extends Error {
 // ---------- Base de datos (Neon) ----------
 let _sql = null, ready = null;
 export function setSqlForTests(fn) { _sql = fn; ready = null; }
+// Varias consultas juntas: todas o ninguna (transacción de Neon). En pruebas locales, una tras otra.
+export async function tx(queries) {
+  if (_sql && _sql.transaction) return _sql.transaction(queries);
+  const out = []; for (const q of queries) out.push(await q); return out;
+}
 export function sql(strings, ...values) {
   if (!_sql) {
     const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -56,6 +61,17 @@ export async function ensureSchema() {
       await sql`alter table empujon_players add column if not exists starter_wings boolean not null default false`;
       await sql`alter table empujon_players add column if not exists last_pve timestamptz`;
       await sql`alter table empujon_players add column if not exists last_boss timestamptz`;
+      // Tienda, misiones y comercio
+      await sql`alter table empujon_players add column if not exists potions integer not null default 0`;
+      await sql`alter table empujon_players add column if not exists last_quest timestamptz`;
+      await sql`create table if not exists empujon_trades (
+        id bigserial primary key,
+        from_id bigint not null references empujon_players(id) on delete cascade,
+        to_id bigint not null references empujon_players(id) on delete cascade,
+        give_ids bigint[] not null default '{}', give_gold integer not null default 0,
+        get_ids bigint[] not null default '{}', get_gold integer not null default 0,
+        created_at timestamptz not null default now()
+      )`;
     })();
   }
   try { await ready; } catch (e) { ready = null; throw e; }
@@ -97,7 +113,7 @@ export function cleanEq(eq) {
 }
 export const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.trunc(Number(v) || 0)));
 // Lo que se le muestra al jugador (nunca la contraseña)
-export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {}, gold: r.gold || 0 });
+export const publicProfile = r => ({ username: r.username, xp: r.xp, wins: r.wins, kos: r.kos, games: r.games, cls: r.cls, eq: r.eq || {}, gold: r.gold || 0, potions: r.potions || 0 });
 // Inventario del jugador, en el formato que usa el juego
 export async function loadItems(playerId) {
   const rows = await sql`select id, slot, base, tier, plus, equipped from empujon_items where player_id = ${playerId} order by tier desc, plus desc, id`;

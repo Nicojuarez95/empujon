@@ -12,6 +12,8 @@ const RenderWorld = {
     this.group.visible = true; R.arenaGroup.visible = false;
     this.updateMobs(R, now, dt);
     for (const f of this.fires) f.scale.y = 1 + Math.sin(now / 120 + f.position.x) * 0.15;
+    this.updateTown(now);
+    this.updateDungeon(now);
     this.lavaPoolTex.offset.x = now / 20000;
   },
 
@@ -110,6 +112,8 @@ const RenderWorld = {
       const f = addPart(g, new THREE.ConeGeometry(6, 14, 6), new THREE.MeshBasicMaterial({ color: '#ffb02e' }), x, 57, y);
       this.fires.push(f);
     }
+    this.buildNpcs(g);
+    this.buildDungeon(g);
     // Guaridas de jefes: círculo de piedras y antorchas
     for (const s of WORLD.spawns().filter(s => s.boss)) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(150, 170, 48), new THREE.MeshBasicMaterial({ color: '#2a1020', transparent: true, opacity: 0.5 }));
@@ -120,6 +124,80 @@ const RenderWorld = {
         if (k % 2 === 0) { const f = addPart(g, new THREE.ConeGeometry(7, 18, 6), new THREE.MeshBasicMaterial({ color: '#ff5a00' }), x, 66 + (k % 3) * 12, y); this.fires.push(f); }
       }
     }
+  },
+
+  // ---------- Personajes del pueblo y portal ----------
+  buildNpcs(g) {
+    const L = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    this.npcMarks = [];
+    for (const N of WORLD.NPCS) {
+      const n = new THREE.Group(); n.position.set(N.x, 0, N.y);
+      if (N.id === 'portal') {
+        const ring = addPart(n, new THREE.TorusGeometry(42, 6, 10, 40), new THREE.MeshBasicMaterial({ color: '#9b5cff' }), 0, 52, 0);
+        const disc = addPart(n, new THREE.CircleGeometry(38, 40), new THREE.MeshBasicMaterial({ color: '#5a2bbf', transparent: true, opacity: 0.75, side: THREE.DoubleSide }), 0, 52, 0);
+        addPart(n, new THREE.CylinderGeometry(50, 56, 8, 24), L('#55505a'), 0, 4, 0);
+        this.portal = { ring, disc };
+      } else {
+        const shop = N.id === 'shop';
+        addPart(n, new THREE.CylinderGeometry(12, 17, 32, 12), L(shop ? '#7a4a22' : '#3a5a8a'), 0, 16, 0);
+        addPart(n, new THREE.SphereGeometry(11, 14, 10), L('#ffd9b3'), 0, 40, 0);
+        for (const s of [-1, 1]) addPart(n, new THREE.SphereGeometry(1.8, 6, 5), new THREE.MeshBasicMaterial({ color: '#111' }), s * 4, 42, 9.5);
+        if (shop) {   // mercader: sombrero y puesto con cajones
+          addPart(n, new THREE.CylinderGeometry(17, 17, 2, 16), L('#c9a44a'), 0, 50, 0); addPart(n, new THREE.CylinderGeometry(8, 10, 12, 12), L('#c9a44a'), 0, 56, 0);
+          addPart(n, new THREE.BoxGeometry(70, 4, 30), L('#8a5a2b'), 0, 26, 30); for (const x of [-30, 30]) addPart(n, new THREE.BoxGeometry(4, 26, 4), L('#5a3a1e'), x, 13, 30);
+          for (const [x, c] of [[-18, '#ff5252'], [0, '#69db7c'], [18, '#4dabff']]) addPart(n, new THREE.CylinderGeometry(4, 5, 10, 8), new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.3 }), x, 33, 30);
+        } else {      // capitán: casco y bandera
+          addPart(n, new THREE.SphereGeometry(12.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), L('#9aa3ad'), 0, 41, 0);
+          addPart(n, new THREE.CylinderGeometry(1.5, 1.5, 80, 6), L('#5a3a1e'), 26, 40, 0);
+          addPart(n, new THREE.BoxGeometry(2, 22, 32), L('#c0262d'), 26, 68, 16);
+        }
+      }
+      const label = textSprite(`${N.e} ${N.n}`, 34, 0.42); label.position.y = N.id === 'portal' ? 112 : 84; n.add(label);
+      if (N.id === 'quests') { const m = textSprite('❗', 60, 0.5); m.position.y = 108; n.add(m); this.npcMarks.push(m); }
+      g.add(n);
+    }
+  },
+  updateTown(now) {
+    if (this.portal) { this.portal.ring.rotation.z = now / 400; this.portal.disc.material.opacity = 0.6 + Math.sin(now / 200) * 0.2; }
+    for (const m of this.npcMarks) m.position.y = 108 + Math.sin(now / 250) * 6;
+  },
+  // ---------- Mazmorras: salas flotando en el vacío ----------
+  buildDungeon(g) {
+    const L = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const floorTex = canvasTex(128, (c, s) => {
+      c.fillStyle = '#3b3442'; c.fillRect(0, 0, s, s);
+      c.strokeStyle = '#231e29'; c.lineWidth = 4;
+      for (let y = 0; y < s; y += 32) { c.beginPath(); c.moveTo(0, y); c.lineTo(s, y); c.stroke(); for (let x = (y / 32 % 2) * 32; x < s; x += 64) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 32); c.stroke(); } }
+      for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; c.fillRect(Math.random() * s, Math.random() * s, 3, 3); }
+    }, 8);
+    const floor = new THREE.MeshLambertMaterial({ map: floorTex });
+    this.barriers = []; this.dgFires = [];
+    for (let k = 0; k < DUNGEON.ROOMS; k++) {
+      const c = DUNGEON.room(k);
+      const f = addPart(g, new THREE.CylinderGeometry(DUNGEON.ROOM_R, DUNGEON.ROOM_R * 0.92, 30, 48), floor, c.x, -15, c.y);
+      for (let p = 0; p < 10; p++) {          // columnas alrededor
+        const a = p / 10 * Math.PI * 2; if (Math.abs(Math.cos(a)) > 0.95) continue;   // dejar libre la entrada y la salida
+        const x = c.x + Math.cos(a) * (DUNGEON.ROOM_R - 30), y = c.y + Math.sin(a) * (DUNGEON.ROOM_R - 30);
+        addPart(g, new THREE.CylinderGeometry(14, 16, 110, 8), L('#4a4252'), x, 55, y);
+        if (p % 2) { const fire = addPart(g, new THREE.ConeGeometry(7, 18, 6), new THREE.MeshBasicMaterial({ color: '#b46bff' }), x, 120, y); this.fires.push(fire); }
+      }
+      if (k < DUNGEON.ROOMS - 1) {             // pasillo y puerta mágica
+        const a = c.x + DUNGEON.ROOM_R - 30, b = DUNGEON.room(k + 1).x - DUNGEON.ROOM_R + 30;
+        addPart(g, new THREE.BoxGeometry(b - a, 20, DUNGEON.CORR * 2), floor, (a + b) / 2, -10, c.y);
+        const bar = addPart(g, new THREE.BoxGeometry(6, 120, DUNGEON.CORR * 2), new THREE.MeshBasicMaterial({ color: '#ff3050', transparent: true, opacity: 0.45 }), c.x + DUNGEON.ROOM_R - 40, 60, c.y);
+        this.barriers.push(bar);
+      }
+    }
+    const exitC = DUNGEON.room(2);
+    this.exitPortal = addPart(g, new THREE.TorusGeometry(48, 7, 10, 40), new THREE.MeshBasicMaterial({ color: '#69db7c' }), exitC.x, 60, exitC.y);
+    this.exitPortal.visible = false;
+    const lbl = textSprite('🌀 Volver al pueblo', 34, 0.42); lbl.position.set(exitC.x, 130, exitC.y); g.add(lbl); this.exitLabel = lbl; lbl.visible = false;
+  },
+  updateDungeon(now) {
+    const dg = S.view.dg;
+    this.barriers.forEach((b, k) => { b.visible = !dg || k >= dg[1]; b.material.opacity = 0.35 + Math.sin(now / 200) * 0.15; });
+    const done = !!(dg && dg[2]); this.exitPortal.visible = this.exitLabel.visible = done;
+    if (done) this.exitPortal.rotation.y = now / 500;
   },
 
   // ---------- Monstruos ----------

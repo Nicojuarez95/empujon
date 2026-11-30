@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Empujón">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <div id="menu">
@@ -55,7 +55,7 @@
   <p id="status"></p>
   <button id="btnMusicMenu" class="link">🎵 Música: sí</button>
   <div class="help">Hasta 8 jugadores · Celular: joystick a la izquierda, botones a la derecha<br>
-    Compu: WASD/flechas · ESPACIO embestir · Q sísmico · E habilidad · F volar · 1-8 emoticones</div>
+    Compu: WASD/flechas · ESPACIO embestir · Q sísmico · E habilidad · R definitiva · F volar · H poción · T hablar · 1-8 emoticones</div>
 </div>
 
 <div id="game" hidden>
@@ -76,6 +76,9 @@
     <div id="board"></div><canvas id="mini" width="220" height="220"></canvas>
     <div id="hpbar" hidden><i id="hpfill"></i><span id="hptext"></span></div>
     <div id="zoneban" hidden></div>
+    <div id="qtrack"></div>
+    <div id="potBtn" class="tbtn"><span class="ico">🧪</span><span class="nm">x0</span></div>
+    <button id="npcBtn" hidden></button>
   </div>
 </div>
 <div id="installHelp" hidden>
@@ -98,11 +101,18 @@
       más pero si la mejora falla bajan un nivel.</p>
   </div>
 </div>
+<div id="panel" hidden>
+  <div class="ibox-card panel-card">
+    <div class="inv-head"><h2 id="panelTitle"></h2><button id="panelClose" class="link">Cerrar</button></div>
+    <div id="panelBody"></div>
+  </div>
+</div>
 <div id="pause" hidden>
   <div class="ibox-card pause-card">
     <h2>⏸️ Menú</h2>
     <button id="pResume">▶️ Volver a la partida</button>
     <button id="pInv" class="sec">🎒 Inventario</button>
+    <button id="pTrade" class="sec">🤝 Comerciar</button>
     <button id="pMusic" class="sec">🎵 Música: sí</button>
     <button id="pSfx" class="sec">🔊 Sonidos: sí</button>
     <button id="pExit" class="sec">🏠 Salir al menú principal</button>
@@ -112,6 +122,8 @@
 <div id="touch">
   <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div><div id="stickHint">Arrastrá para moverte</div></div>
   <div id="flyBtn" class="tbtn"><span class="ico">🪽</span>Volar</div>
+  <div id="ultBtn" class="tbtn"><span class="ico"></span><span class="nm"></span></div>
+
   <div id="quakeBtn" class="tbtn"><span class="ico">💥</span>Sísmico</div>
   <div id="skillBtn" class="tbtn"><span class="ico"></span><span class="nm"></span></div>
   <div id="dashBtn" class="tbtn"><span class="ico">💨</span>EMBESTIR</div>
@@ -119,23 +131,25 @@
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/config.js?v=12"></script>
-<script src="js/items.js?v=12"></script>
-<script src="js/state.js?v=12"></script>
-<script src="js/profile.js?v=12"></script>
-<script src="js/net.js?v=12"></script>
-<script src="js/world.js?v=12"></script>
-<script src="js/sim.js?v=12"></script>
-<script src="js/pve.js?v=12"></script>
-<script src="js/voice.js?v=12"></script>
-<script src="js/render3d.js?v=12"></script>
-<script src="js/render-world.js?v=12"></script>
-<script src="js/music.js?v=12"></script>
-<script src="js/sfx.js?v=12"></script>
-<script src="js/inventory.js?v=12"></script>
-<script src="js/account.js?v=12"></script>
-<script src="js/ui.js?v=12"></script>
-<script src="js/install.js?v=12"></script>
-<script src="js/main.js?v=12"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/items.js?v=13"></script>
+<script src="js/state.js?v=13"></script>
+<script src="js/profile.js?v=13"></script>
+<script src="js/net.js?v=13"></script>
+<script src="js/world.js?v=13"></script>
+<script src="js/sim.js?v=13"></script>
+<script src="js/pve.js?v=13"></script>
+<script src="js/voice.js?v=13"></script>
+<script src="js/render3d.js?v=13"></script>
+<script src="js/render-world.js?v=13"></script>
+<script src="js/music.js?v=13"></script>
+<script src="js/sfx.js?v=13"></script>
+<script src="js/inventory.js?v=13"></script>
+<script src="js/town.js?v=13"></script>
+<script src="js/trade.js?v=13"></script>
+<script src="js/account.js?v=13"></script>
+<script src="js/ui.js?v=13"></script>
+<script src="js/install.js?v=13"></script>
+<script src="js/main.js?v=13"></script>
 </body>
 </html>

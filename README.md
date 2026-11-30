@@ -4,7 +4,11 @@ Juego multijugador en 3D para el navegador (celular o compu), hasta 8 jugadores.
 
 - **⚔️ Arena (PvP):** tirá a tus amigos a la lava, el último en pie gana.
 - **🌍 Aventura (PvE):** mundo abierto con 5 zonas por nivel (pueblo, bosque, pantano, desierto, volcán),
-  monstruos, un jefe por zona, vida y daño, botín y experiencia.
+  monstruos, un jefe por zona, vida y daño, botín y experiencia. En el pueblo: 🛒 Mercader (pociones y cofres),
+  📜 Capitán (misiones) y 🌀 Portal a 3 mazmorras de 3 salas con jefe final.
+
+Además: habilidad definitiva por clase (nivel 5, mejora en el 15), habilidad propia mejorada en el nivel 10,
+y 🤝 comercio entre jugadores (con cuenta, el intercambio lo hace el servidor).
 
 **Jugar:** https://empujon-juego.vercel.app
 
@@ -58,6 +62,8 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
 | `js/sfx.js` | Efectos de sonido generados en el navegador (habilidades, potenciadores, KOs, etc.) |
 | `js/items.js` | **Reglas de los objetos** (tiers, mejoras +0 a +15, botín, estadísticas). Lo usan el juego y el servidor |
 | `js/inventory.js` | Inventario, monedas, botín de cada ronda y pantalla para equipar/mejorar/vender |
+| `js/town.js` | Pueblo: panel genérico, misiones, tienda, portal de mazmorras y hablar con los personajes |
+| `js/trade.js` | Comercio entre jugadores (mensajes por el anfitrión; con cuenta lo confirma el servidor) |
 | `js/account.js` | Cuentas: crear, entrar, guardar progreso en la nube, ranking |
 | `js/main.js` | Arranque |
 | `api/_lib.js` | Base de datos, sesiones y utilidades de la API |
@@ -79,6 +85,9 @@ La tabla `empujon_players` se crea sola la primera vez que se usa la API.
   modelo en `addClassGear()`.
 - **Un monstruo nuevo:** sumalo a `WORLD.MOBS` en `world.js` (y a la lista `mobs` de una zona). Si necesita
   un modelo nuevo, agregalo en `RenderWorld.makeMob()`.
+- **Una misión nueva:** sumala a `QUESTS` en `world.js` (monstruo a derrotar, cantidad, XP, cofre).
+- **Algo nuevo en la tienda:** sumalo a `SHOP` en `world.js` y su precio en `api/items.js` (acción `buy`).
+- **Una mazmorra nueva:** sumala a `DUNGEON.LIST` en `world.js`.
 - **Una zona nueva:** sumala a `WORLD.ZONES` (radio, niveles, textura, monstruos y jefe).
 - **Un potenciador nuevo:** sumalo a `POWERUPS` y su efecto en `Sim.applyPickup()`.
 - **Balance:** casi todo se ajusta cambiando números en `CONFIG` (`config.js`).

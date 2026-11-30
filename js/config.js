@@ -18,7 +18,9 @@ const CONFIG = {
   KO_WINDOW: 4,                // segundos en los que un empujón cuenta como KO
   PICKUP: { every: [2.5, 4.5], max: 7, radius: 34 },
   NET_EVERY: 3,                // manda el estado cada 3 ticks (20 veces por segundo)
-  PREFIX: 'empujon-juego-v6-', // cambiarlo hace que no se mezclen versiones viejas
+  PREFIX: 'empujon-juego-v7-',
+  ULT: { cd: 20, lv: 5, lv2: 15 },   // habilidad definitiva: recarga, nivel para tenerla y para mejorarla
+  SKILL2_LV: 10,                     // nivel en el que mejora la habilidad propia // cambiarlo hace que no se mezclen versiones viejas
 };
 
 const COLORS = ['#ff4d6d', '#4dabff', '#ffd43b', '#69db7c', '#da77f2', '#ff922b', '#3bc9db', '#f8f9fa'];
@@ -26,12 +28,16 @@ const COLORS = ['#ff4d6d', '#4dabff', '#ffd43b', '#69db7c', '#da77f2', '#ff922b'
 // Clases: masa (peso), acc (aceleración), cd (recarga de su habilidad propia)
 const CLASSES = [
   { id: 'warrior', n: 'Guerrero', e: '🛡️', sk: 'Hacha',  ski: '🪓', mass: 1.6,  acc: 820,  cd: 2.8,
+    ult: 'Torbellino', ulti: '🌪️', ultDesc: 'Girás 2,5 s golpeando todo alrededor.', sk2: 'El hacha atraviesa y es más grande.',
     desc: 'Pesado, cuesta tirarlo. Lanza un hacha que empuja muchísimo.' },
   { id: 'mage',    n: 'Mago',     e: '🧙', sk: 'Fuego',  ski: '🔥', mass: 1.0,  acc: 870,  cd: 2.8,
+    ult: 'Meteoro', ulti: '☄️', ultDesc: 'Un meteoro cae adelante tuyo: daño enorme en área.', sk2: 'Tirás 3 bolas de fuego en abanico.',
     desc: 'Lanza bolas de fuego que empujan fuerte.' },
   { id: 'rogue',   n: 'Pícaro',   e: '🗡️', sk: 'Sombra', ski: '🌀', mass: 0.85, acc: 1000, cd: 2.8,
+    ult: 'Frenesí', ulti: '⚡', ultDesc: '4 s de velocidad y fuerza, y la embestida se recarga.', sk2: 'Al aparecer golpea más fuerte y más lejos.',
     desc: 'El más rápido. Se teletransporta hacia adelante.' },
   { id: 'archer',  n: 'Arquero',  e: '🏹', sk: 'Flecha', ski: '🏹', mass: 0.9,  acc: 880,  cd: 1.4,
+    ult: 'Lluvia de flechas', ulti: '🌧️', ultDesc: 'Llueven flechas en un área durante casi 2 s.', sk2: 'Disparás 3 flechas a la vez.',
     desc: 'Flechas rápidas de lejos que se recargan enseguida.' },
 ];
 

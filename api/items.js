@@ -1,7 +1,7 @@
 // POST /api/items { action, id?, won?, kos? }
 //   loot    → botín al terminar una ronda (el servidor tira el dado)
 //   equip / unequip / upgrade / sell → manejar el inventario
-import { route, readBody, ensureSchema, sql, userIdFrom, loadItems, clampInt, HttpError } from './_lib.js';
+import { route, readBody, ensureSchema, sql, tx, userIdFrom, loadItems, clampInt, HttpError } from './_lib.js';
 import '../js/items.js';
 const IC = globalThis.ItemsCore;
 const LOOT_COOLDOWN = 35; // segundos mínimos entre botines (una ronda dura más que eso)
@@ -44,6 +44,66 @@ export default route(['POST'], async req => {
       else { const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`; it.id = Number(row.id); }
       out.item = it;
     }
+  } else if (b.action === 'list') {
+    // solo devuelve el inventario (ver abajo)
+  } else if (b.action === 'buy') {
+    // Tienda del Mercader (precios iguales a SHOP en js/world.js)
+    const PRICES = { potion: 30, chest: 250, goldchest: 900 }, price = PRICES[b.what];
+    if (!price) throw new HttpError(400, 'Eso no se vende');
+    if (b.what === 'potion') {
+      const ok = await sql`update empujon_players set gold = gold - ${price}, potions = potions + 1 where id = ${pid} and gold >= ${price} and potions < 20 returning id`;
+      if (!ok.length) throw new HttpError(400, 'No te alcanza (o ya tenés 20 pociones)');
+    } else {
+      const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
+      if (n >= IC.MAX_ITEMS) throw new HttpError(400, 'Tenés el inventario lleno');
+      const ok = await sql`update empujon_players set gold = gold - ${price} where id = ${pid} and gold >= ${price} returning id`;
+      if (!ok.length) throw new HttpError(400, 'No te alcanzan las monedas');
+      const it = IC.roll(b.what === 'goldchest' ? 2 : 0.6); if (b.what === 'goldchest') it.t = Math.max(1, it.t);
+      const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`;
+      out.item = { ...it, id: Number(row.id) };
+    }
+  } else if (b.action === 'usepotion') {
+    const ok = await sql`update empujon_players set potions = potions - 1 where id = ${pid} and potions > 0 returning id`;
+    if (!ok.length) throw new HttpError(400, 'No tenés pociones');
+  } else if (b.action === 'questchest') {
+    // Cofre de misión de jefe/mazmorra: uno cada 3 minutos
+    const ok = await sql`update empujon_players set last_quest = now() where id = ${pid} and (last_quest is null or last_quest < now() - interval '3 minutes') returning id`;
+    if (!ok.length) out.reason = 'cooldown';
+    else {
+      const it = IC.roll(1.2);
+      const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
+      if (n >= IC.MAX_ITEMS) { out.soldFull = IC.sellValue(it); await sql`update empujon_players set gold = gold + ${out.soldFull} where id = ${pid}`; }
+      else { const [row] = await sql`insert into empujon_items (player_id, slot, base, tier, plus) values (${pid}, ${it.s}, ${it.b}, ${it.t}, ${it.p}) returning id`; it.id = Number(row.id); }
+      out.item = it;
+    }
+  } else if (b.action === 'tradeoffer') {
+    // Comercio, paso 1: el que propone deja registrada la oferta (qué da y qué pide)
+    const ids = a => (Array.isArray(a) ? a : []).slice(0, 10).map(x => clampInt(x, 1, Number.MAX_SAFE_INTEGER));
+    const [to] = await sql`select id from empujon_players where lower(username) = lower(${String(b.to || '')})`;
+    if (!to || Number(to.id) === pid) throw new HttpError(400, 'No encontré a ese jugador');
+    const give = ids(b.giveIds), get = ids(b.getIds), giveGold = clampInt(b.giveGold, 0, 1e7), getGold = clampInt(b.getGold, 0, 1e7);
+    await checkOwns(pid, give, giveGold);
+    const [row] = await sql`insert into empujon_trades (from_id, to_id, give_ids, give_gold, get_ids, get_gold)
+      values (${pid}, ${to.id}, ${give}::bigint[], ${giveGold}, ${get}::bigint[], ${getGold}) returning id`;
+    out.tradeId = Number(row.id);
+  } else if (b.action === 'tradeaccept') {
+    // Comercio, paso 2: el otro acepta y el servidor intercambia todo de una vez
+    const [t] = await sql`select * from empujon_trades where id = ${clampInt(b.id, 1, Number.MAX_SAFE_INTEGER)} and to_id = ${pid} and created_at > now() - interval '3 minutes'`;
+    if (!t) throw new HttpError(400, 'La oferta ya no existe');
+    const from = Number(t.from_id), give = t.give_ids.map(Number), get = t.get_ids.map(Number);
+    await checkOwns(from, give, t.give_gold);
+    await checkOwns(pid, get, t.get_gold);
+    const [{ n: nf }] = await sql`select count(*)::int as n from empujon_items where player_id = ${from}`;
+    const [{ n: nt }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid}`;
+    if (nf - give.length + get.length > IC.MAX_ITEMS || nt - get.length + give.length > IC.MAX_ITEMS) throw new HttpError(400, 'A alguien no le entra en el inventario');
+    await tx([
+      sql`update empujon_items set player_id = ${pid}, equipped = false where id = any(${give}::bigint[])`,
+      sql`update empujon_items set player_id = ${from}, equipped = false where id = any(${get}::bigint[])`,
+      sql`update empujon_players set gold = gold - ${t.give_gold} + ${t.get_gold} where id = ${from}`,
+      sql`update empujon_players set gold = gold - ${t.get_gold} + ${t.give_gold} where id = ${pid}`,
+      sql`delete from empujon_trades where id = ${t.id}`,
+    ]);
+    out.traded = true;
   } else if (b.action === 'starter') {
     // Regalo único: quien ya era nivel 3+ (cuando las alas eran por nivel) recibe Alas de ángel Comunes
     const ok = await sql`update empujon_players set starter_wings = true
@@ -78,6 +138,18 @@ export default route(['POST'], async req => {
       await sql`update empujon_players set gold = gold + ${IC.sellValue(it)} where id = ${pid}`;
     } else throw new HttpError(400, 'Acción desconocida');
   }
-  const [p] = await sql`select gold from empujon_players where id = ${pid}`;
-  return { ...out, gold: p.gold, items: await loadItems(pid) };
+  const [p] = await sql`select gold, potions from empujon_players where id = ${pid}`;
+  return { ...out, gold: p.gold, potions: p.potions, items: await loadItems(pid) };
 });
+
+// ¿El jugador tiene esos objetos (sin equipar) y esas monedas?
+async function checkOwns(pid, ids, gold) {
+  if (ids.length) {
+    const [{ n }] = await sql`select count(*)::int as n from empujon_items where player_id = ${pid} and equipped = false and id = any(${ids}::bigint[])`;
+    if (n !== new Set(ids).size) throw new HttpError(400, 'Algún objeto ya no está disponible (¿lo equiparon o vendieron?)');
+  }
+  if (gold) {
+    const [{ g }] = await sql`select gold as g from empujon_players where id = ${pid}`;
+    if (g < gold) throw new HttpError(400, 'No alcanzan las monedas para el intercambio');
+  }
+}

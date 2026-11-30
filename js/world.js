@@ -99,3 +99,57 @@ const WORLD = {
   },
 };
 WORLD.MOB_IDS = Object.keys(WORLD.MOBS);
+
+// Personajes del pueblo: te acercás y aparece el botón para hablar
+WORLD.NPCS = [
+  { id: 'shop',    n: 'Mercader',            e: '🛒', x: -85, y: 60,   act: 'Tienda' },
+  { id: 'quests',  n: 'Capitán',             e: '📜', x: 85,  y: 60,   act: 'Misiones' },
+  { id: 'portal',  n: 'Portal de mazmorras', e: '🌀', x: 0,   y: -105, act: 'Mazmorras' },
+];
+WORLD.NPC_RANGE = 90;
+WORLD.inDungeon = x => x > 15000;
+
+// Mazmorras: 3 salas en fila (oleada, élites, jefe), lejos del mundo
+const DUNGEON = {
+  O: { x: 20000, y: 0 }, ROOM_R: 380, GAP: 1000, ROOMS: 3, CORR: 70,
+  LIST: [
+    { n: 'Cripta Olvidada',        e: '⚰️', lv: 5,  zone: 2, mobs: ['skeleton', 'spider', 'slime'],     boss: 'boneLord',    bossLv: 9,  floor: '#3d3547' },
+    { n: 'Fortaleza del Desierto', e: '🏰', lv: 12, zone: 3, mobs: ['scorpion', 'sandGolem', 'skeleton'], boss: 'bigScorpion', bossLv: 16, floor: '#6b5a3a' },
+    { n: 'Abismo de Fuego',        e: '🔥', lv: 18, zone: 4, mobs: ['demon', 'lavaGolem'],               boss: 'lavaDragon',  bossLv: 23, floor: '#3a2224' },
+  ],
+  room(k) { return { x: this.O.x + k * this.GAP, y: this.O.y }; },
+  entry() { return { x: this.O.x - this.ROOM_R + 90, y: this.O.y }; },
+  // ¿Se puede pisar acá? (salas y pasillos; afuera es el vacío)
+  walkable(x, y) {
+    for (let k = 0; k < this.ROOMS; k++) { const c = this.room(k); if (Math.hypot(x - c.x, y - c.y) < this.ROOM_R) return true; }
+    for (let k = 0; k < this.ROOMS - 1; k++) {
+      const a = this.room(k).x + this.ROOM_R - 30, b = this.room(k + 1).x - this.ROOM_R + 30;
+      if (x > a && x < b && Math.abs(y - this.O.y) < this.CORR) return true;
+    }
+    return false;
+  },
+};
+
+// Misiones del Capitán (se repiten). kill = tipo de monstruo; dungeon = completar una mazmorra.
+const QUESTS = [
+  { id: 'q1',  n: 'Limpieza de slimes',        lv: 1,  kill: 'slime',       count: 8,  xp: 120 },
+  { id: 'q2',  n: 'Aullidos en el bosque',     lv: 3,  kill: 'wolf',        count: 6,  xp: 220 },
+  { id: 'q3',  n: '¡Abajo el Rey Slime!',      lv: 5,  kill: 'slimeKing',   count: 1,  xp: 600,  chest: true },
+  { id: 'q13', n: 'Explorador de mazmorras',   lv: 5,  dungeon: true,       count: 1,  xp: 900,  chest: true },
+  { id: 'q4',  n: 'Telarañas',                 lv: 6,  kill: 'spider',      count: 8,  xp: 420 },
+  { id: 'q5',  n: 'Huesos que caminan',        lv: 7,  kill: 'skeleton',    count: 8,  xp: 480 },
+  { id: 'q6',  n: 'El Señor de los Huesos',    lv: 10, kill: 'boneLord',    count: 1,  xp: 1300, chest: true },
+  { id: 'q7',  n: 'Plaga de escorpiones',      lv: 11, kill: 'scorpion',    count: 10, xp: 800 },
+  { id: 'q8',  n: 'Gigantes de arena',         lv: 12, kill: 'sandGolem',   count: 6,  xp: 900 },
+  { id: 'q9',  n: 'El Emperador del desierto', lv: 15, kill: 'bigScorpion', count: 1,  xp: 2000, chest: true },
+  { id: 'q10', n: 'Cazador de demonios',       lv: 16, kill: 'demon',       count: 10, xp: 1300 },
+  { id: 'q11', n: 'Corazón de lava',           lv: 17, kill: 'lavaGolem',   count: 6,  xp: 1400 },
+  { id: 'q12', n: '¡Matá al Dragón de Lava!',  lv: 20, kill: 'lavaDragon',  count: 1,  xp: 3500, chest: true },
+];
+
+// Tienda del Mercader
+const SHOP = [
+  { id: 'potion',    e: '🧪', n: 'Poción de vida',   d: 'Cura 40% de tu vida. Usala con el botón 🧪 (o la tecla H).', price: 30 },
+  { id: 'chest',     e: '🎁', n: 'Cofre misterioso', d: 'Un objeto al azar, con buena suerte.',                     price: 250 },
+  { id: 'goldchest', e: '👑', n: 'Cofre dorado',     d: 'Un objeto Raro o mejor, garantizado.',                     price: 900 },
+];

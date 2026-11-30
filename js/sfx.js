@@ -29,7 +29,7 @@ const Sfx = {
     const d = me ? Math.hypot(x - me.x, y - me.y) : 0;
     const vol = Math.max(0, 1 - d / 1000);
     const name = { 0: 'quake', 1: 'shadow', 2: 'hit', 4: 'pickup' + (extra | 0), 5: 'dash', 7: ['fire', 'arrow', 'axe'][extra | 0], 8: 'fall', 9: 'flap',
-                   10: 'warn', 11: 'hit', 12: 'hurt', 13: 'mobdie' }[ty];
+                   10: 'warn', 11: 'hit', 12: 'hurt', 13: 'mobdie', 14: 'ultcast', 15: 'spin', 16: 'arrow', 17: 'meteor', 18: 'heal', 19: 'door' }[ty];
     if (ty === 11) return this.play(name, vol * 0.5);
     if (name) this.play(name, vol);
   },
@@ -88,6 +88,16 @@ const Sfx = {
     this.tone(c, t, { f: 700, to: 90, type: 'triangle', dur: 0.8, vol: 0.2 * v });
     this.noise(c, t + 0.6, { dur: 0.7, vol: 0.22 * v, type: 'highpass', f: 2500, attack: 0.05 }); // chisporroteo de la lava
   },
+
+  // ---------- Definitivas, poción, puertas ----------
+  ultcast(c, t, v) { this.notes(c, t, [392, 523, 659, 784], { type: 'sawtooth', step: 0.05, dur: 0.3, vol: 0.08 * v }); },
+  spin(c, t, v)    { this.noise(c, t, { dur: 0.25, vol: 0.25 * v, f: 400, to: 1600, q: 1.2, attack: 0.05 }); },
+  meteor(c, t, v)  {
+    this.tone(c, t, { f: 80, to: 25, dur: 1.0, vol: 0.4 * v });
+    this.noise(c, t, { dur: 0.9, vol: 0.4 * v, type: 'lowpass', f: 1200, to: 60, attack: 0.01 });
+  },
+  heal(c, t, v)    { this.notes(c, t, [523, 659, 784, 1047], { type: 'sine', step: 0.07, dur: 0.4, vol: 0.12 * v }); },
+  door(c, t, v)    { this.tone(c, t, { f: 120, to: 240, type: 'sawtooth', dur: 0.6, vol: 0.1 * v }); this.notes(c, t + 0.3, [523, 784], { step: 0.12, vol: 0.1 * v }); },
 
   // ---------- Monstruos ----------
   hurt(c, t, v)   {
